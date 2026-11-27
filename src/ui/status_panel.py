@@ -1,6 +1,7 @@
 import flet as ft
 
-from schemas import AgentSchema, GameState
+from core import Shared
+from schemas import AgentStatus
 
 
 class StatusPanel:
@@ -10,7 +11,7 @@ class StatusPanel:
 
     """
 
-    def __init__(self) -> None:
+    def __init__(self, shared: Shared) -> None:
         self._phase_text = ft.Text('—', size=18, weight=ft.FontWeight.BOLD)
         self._round_text = ft.Text('—', size=18, weight=ft.FontWeight.BOLD)
         self._alive_text = ft.Text('Alive: 0 | Eliminated: 0', size=12)
@@ -24,7 +25,7 @@ class StatusPanel:
             border=ft.Border.all(1, ft.Colors.OUTLINE),
             border_radius=8,
         )
-        self._agent_cache: dict[int, AgentSchema] = {}
+        self._shared = shared
 
     def build(self) -> ft.Control:
         """Return Flet control for this component."""
@@ -66,48 +67,28 @@ class StatusPanel:
             expand=True,
         )
 
-    def update_state(
-        self,
-        game_state: GameState | None,
-        agents: dict[int, AgentSchema],
-    ) -> None:
+    def update_state(self) -> None:
         """Update status panel with new game state."""
-        if game_state is None:
-            self._phase_text.value = 'Offline'
-            self._round_text.value = '—'
-            self._alive_text.value = 'Orchestrator offline'
-            self._agents_table.rows = []
-        else:
-            self._phase_text.value = game_state.phase.replace('_', ' ')
-            self._round_text.value = str(game_state.round)
-            self._alive_text.value = (
-                f'Alive: {len(game_state.alive)} | '
-                f'Eliminated: {len(game_state.eliminated)}'
+        self._phase_text.value = self._shared.phase.value.replace('_', ' ')
+        self._round_text.value = str(self._shared.round)
+        self._alive_text.value = (
+            f'Alive: {len(self._shared.alive)} | '
+            f'Eliminated: {len(self._shared.eliminated)}'
+        )
+        rows = []
+        for a in self._shared.shuffled:
+            status_icon = '✅' if a.status is AgentStatus.ALIVE else '💀'
+            rows.append(
+                ft.DataRow(
+                    cells=[
+                        ft.DataCell(ft.Text(a.name.name)),
+                        ft.DataCell(ft.Text(a.role.value)),
+                        ft.DataCell(ft.Text(status_icon)),
+                    ]
+                )
             )
-
-            self._agent_cache.update(agents)
-            all_ids = game_state.alive + game_state.eliminated
-            rows = []
-            for agent_id in all_ids:
-                if agent_id in self._agent_cache:
-                    agent = self._agent_cache[agent_id]
-                    status_icon = '✅' if agent_id in game_state.alive else '💀'
-                    rows.append(
-                        ft.DataRow(
-                            cells=[
-                                ft.DataCell(ft.Text(agent.persona.name)),
-                                ft.DataCell(ft.Text(agent.state.role.value)),
-                                ft.DataCell(ft.Text(status_icon)),
-                            ]
-                        )
-                    )
-            self._agents_table.rows = rows
-
+        self._agents_table.rows = rows
         self._phase_text.update()
         self._round_text.update()
         self._alive_text.update()
         self._agents_table.update()
-
-    def get_agent_cache(self) -> dict[int, AgentSchema]:
-        """Return cached agent information."""
-        return self._agent_cache

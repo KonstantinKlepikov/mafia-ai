@@ -1,8 +1,6 @@
 import flet as ft
-from dependency_injector.wiring import Provide, inject
 
-from core import Game
-from di_containers import Container
+from core import Shared
 
 
 class GameControls:
@@ -15,6 +13,7 @@ class GameControls:
     def __init__(
         self,
         on_game_started,  # type: ignore[no-untyped-def]
+        shared: Shared,
     ) -> None:
         self._on_game_started = on_game_started
         self._event_log: list[str] = []
@@ -29,6 +28,7 @@ class GameControls:
             on_click=self._handle_start_game,  # type: ignore[arg-type]
             width=300,
         )
+        self._shared = shared
 
     def build(self) -> ft.Control:
         """Return Flet control for this component."""
@@ -47,15 +47,10 @@ class GameControls:
             expand=True,
         )
 
-    @inject
-    async def _handle_start_game(
-        self,
-        e: ft.ControlEvent,
-        game: Game = Provide[Container.game],
-    ) -> None:
+    async def _handle_start_game(self, e: ft.ControlEvent) -> None:
         """Handle start game button click to begin a game."""
         try:
-            await game.begin_game()
+            self._shared.begin()
             self.add_log_entry('Game started')
             await self._on_game_started()
             if e.page:

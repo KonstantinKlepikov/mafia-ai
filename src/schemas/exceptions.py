@@ -14,3 +14,7 @@ class RootException(Exception):
 
 class VotingError(RootException):
     """Voting error"""
+
+
+class NotaliveAgentError(RootException):
+    """Not alive agent"""

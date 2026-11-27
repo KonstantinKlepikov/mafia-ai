@@ -1,19 +1,26 @@
 import flet as ft
 from loguru import logger
+from ollama import AsyncClient
 
-from di_containers import Container
+from config import AdminFletSettings, MafiaSettings
+from core import Game, Shared, setup_logging
 from ui.main_app import MafiaAdminApp
 
 
 def main() -> None:
     """Start the Flet UI application with unified service."""
-    container = Container()
-    app = MafiaAdminApp()
+    settings = MafiaSettings()
+    ui_settings = AdminFletSettings()
+    ollama = AsyncClient()
+    shared = Shared()
+    game = Game(settings=settings, ollama=ollama, shared=shared)
+    app = MafiaAdminApp(ui_settings=ui_settings, shared=shared)
+    setup_logging(level=settings.log_level)
 
     async def flet_main(page: ft.Page) -> None:
         """Flet application entry point."""
         try:
-            await container.init_game_engine()
+            game.start()
             await app.start(page)
             # Keep the page alive
             page.on_disconnect = lambda _: None

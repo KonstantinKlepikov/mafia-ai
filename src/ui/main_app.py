@@ -1,13 +1,10 @@
 import asyncio
 
 import flet as ft
-from dependency_injector.wiring import Provide, inject
 from loguru import logger
 
-from config import AdminFletSettings, MafiaSettings
-from core import Game
-from di_containers import Container
-from schemas import AgentAnswer, Message, VoteEvent
+from config import AdminFletSettings
+from core import Shared
 
 from .ask_agent_panel import AskAgentPanel
 from .game_controls import GameControls
@@ -35,16 +32,9 @@ class MafiaAdminApp:
     _message_feed: MessageFeed
     _status_panel: StatusPanel
 
-    @inject
-    def __init__(
-        self,
-        settings: MafiaSettings = Provide[Container.settings],
-        ui_settings: AdminFletSettings = Provide[Container.ui_settings],
-        game: Game = Provide[Container.game],
-    ) -> None:
-        self.settings = settings
+    def __init__(self, ui_settings: AdminFletSettings, shared: Shared) -> None:
         self.ui_settings = ui_settings
-        self.game: Game = game
+        self.shared = shared
 
     async def start(self, page: ft.Page) -> None:
         """Initialize and start the application."""
@@ -55,15 +45,16 @@ class MafiaAdminApp:
         page.height = self.ui_settings.window_height
 
         self._message_feed = MessageFeed()
-        self._status_panel = StatusPanel()
+        self._status_panel = StatusPanel(shared=self.shared)
 
-        self.game_controls = GameControls(on_game_started=self._on_game_started)
-        self._ask_agent_panel = AskAgentPanel(
-            get_agents_fn=self._status_panel.get_agent_cache
+        self.game_controls = GameControls(
+            on_game_started=self._on_game_started,
+            shared=self.shared,
         )
+        self._ask_agent_panel = AskAgentPanel(shared=self.shared)
         self._host_decision_panel = HostDecisionPanel(
-            get_agents_fn=self._status_panel.get_agent_cache,
             on_decision_fn=self._on_host_decision,
+            shared=self.shared,
         )
 
         col_feed = ft.Column(
@@ -134,7 +125,7 @@ class MafiaAdminApp:
         while True:
             try:
                 await asyncio.sleep(self.ui_settings.poll_interval_seconds)
-                if self.game.game_active:
+                if self.shared.game_active:
                     await self._update_ui()
             except asyncio.CancelledError:
                 break
@@ -144,27 +135,17 @@ class MafiaAdminApp:
     async def _update_ui(self) -> None:
         """Update UI with latest data from game service and event bus."""
 
-        game_state = await self.game.db.get_game_state()
-        agents = await self.game.get_alive_agents()
-
-        self._status_panel.update_state(game_state=game_state, agents=agents)
+        self._status_panel.update_state()
 
         if self._ask_agent_panel:
-            self._ask_agent_panel.update_agents(agents=agents)
+            self._ask_agent_panel.update_agents()
 
         if self._host_decision_panel:
-            self._host_decision_panel.update_visibility(
-                game_state=game_state,
-                agents=agents,
-            )
+            self._host_decision_panel.update_visibility()
 
-        feed = self.game.event_bus.get()
-        if isinstance(feed, Message):
+        for feed in self.shared.unpublished_messages():
             self._message_feed.add_message(feed)
-        if isinstance(feed, VoteEvent):
-            self._message_feed.add_vote(feed)
-        if isinstance(feed, AgentAnswer):
-            self._message_feed.add_answer(feed)
+            self.shared.published_num += 1
 
     async def _on_game_started(self) -> None:
         """Handle game started event."""

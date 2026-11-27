@@ -1,9 +1,7 @@
 import flet as ft
-from dependency_injector.wiring import Provide, inject
 
-from core.game import Game
-from di_containers import Container
-from schemas import AgentSchema, GameState, HostDecision, HostDecisionAction
+from core import Shared
+from schemas import AgentName, GamePhase, HostDecision, HostDecisionAction
 
 
 class HostDecisionPanel:
@@ -16,13 +14,12 @@ class HostDecisionPanel:
 
     def __init__(
         self,
-        get_agents_fn,  # type: ignore[no-untyped-def]
         on_decision_fn,  # type: ignore[no-untyped-def]
+        shared: Shared,
     ) -> None:
-        # self._client = client
-        self._get_agents_fn = get_agents_fn
         self._on_decision_fn = on_decision_fn
         self._visible = False
+        self._shared = shared
 
         self._override_dropdown = ft.Dropdown(
             label='Override target',
@@ -85,44 +82,37 @@ class HostDecisionPanel:
         """Return Flet control for this component."""
         return self._container
 
-    def update_visibility(
-        self,
-        game_state: GameState | None,
-        agents: dict[int, AgentSchema],
-    ) -> None:
+    def update_visibility(self) -> None:
         """Update panel visibility based on game phase."""
-        should_show = game_state is not None and game_state.phase == 'HOST_DECISION'
+        should_show = self._shared.phase is GamePhase.HOST_DECISION
 
         if should_show:
             self._override_dropdown.options = [
                 ft.DropdownOption(
-                    key=str(agent_id),
-                    text=f'{agent_id} · {agent.persona.name}',
+                    key=a.name.name,
+                    text=a.name.name,
                 )
-                for agent_id, agent in agents.items()
+                for a in self._shared.alive
             ]
-            if self._override_dropdown.value not in agents:
+            if self._override_dropdown.value not in self._shared.alive:
                 self._override_dropdown.value = (
-                    str(list(agents.keys())[0]) if agents else None
+                    self._shared.alive[0].name.name if self._shared.alive else None
                 )
             self._override_dropdown.update()
 
         self._container.visible = should_show
         self._container.update()
 
-    @inject
     async def _send_decision(
         self,
         decision: HostDecision,
-        log_msg: str,
         success_msg: str,
         page: ft.BasePage | None,
-        game: Game = Provide[Container.game],
     ) -> None:
-        """Send decision to orchestrator."""
+        """Send decision."""
         try:
-            game.submit_host_decision(decision)
-            await self._on_decision_fn(log_msg)
+            self._shared.host_decision = decision
+            await self._on_decision_fn(success_msg)
             if page:
                 page.show_dialog(
                     ft.SnackBar(
@@ -142,25 +132,23 @@ class HostDecisionPanel:
     async def _handle_approve(self, e: ft.ControlEvent) -> None:
         """Handle approve button click."""
         await self._send_decision(
-            HostDecision(action=HostDecisionAction.APPROVE),
+            HostDecision(action=HostDecisionAction.APPROVE, target=AgentName.NoOne),
             'Host: APPROVED majority vote',
-            'Sent: APPROVE',
             e.page,
         )
 
     async def _handle_reject(self, e: ft.ControlEvent) -> None:
         """Handle reject button click."""
         await self._send_decision(
-            HostDecision(action=HostDecisionAction.REJECT),
+            HostDecision(action=HostDecisionAction.REJECT, target=AgentName.NoOne),
             'Host: REJECTED elimination',
-            'Sent: REJECT',
             e.page,
         )
 
     async def _handle_override(self, e: ft.ControlEvent) -> None:
         """Handle override button click."""
-        agent_id = self._override_dropdown.value
-        if not agent_id:
+        agent_name = self._override_dropdown.value
+        if not agent_name:
             if e.page:
                 e.page.show_dialog(
                     ft.SnackBar(
@@ -171,8 +159,10 @@ class HostDecisionPanel:
             return
 
         await self._send_decision(
-            HostDecision(action=HostDecisionAction.OVERRIDE, agent_id=agent_id),
-            f'Host: OVERRIDE → {agent_id}',
-            f'Sent: OVERRIDE → {agent_id}',
+            HostDecision(
+                action=HostDecisionAction.OVERRIDE,
+                target=AgentName[agent_name],
+            ),
+            f'OVERRIDE → {AgentName[agent_name].name}',
             e.page,
         )

@@ -1,22 +1,29 @@
 from enum import Enum
+from typing import TypeVar
+
+T = TypeVar('T', bound=Enum)
 
 
-class SystemPromptKey(str, Enum):
-    """Key for system_prompts table"""
+class AgentName(Enum):
+    """Agent name"""
 
-    night_speak = 'night_speak'
-    day_speak = 'day_speak'
-    vote_template = 'vote_template'
-    host_question_template = 'host_question_template'
-    system_prompt = 'system_prompt'
+    Mayjor = 0
+    Fatman = 1
+    Rampage = 2
+    QAnon = 3
+    Vicount = 4
+    Martha = 5
+    Femme = 6
+    Anxious = 7
+    Archivist = 8
+    Muse = 9
+    Dolt = 10
+    NoOne = 11
+    All = 12
 
-
-class SummaryType(str, Enum):
-    """Summary keys"""
-
-    MESSAGES = 'messages'
-    QUESTIONS = 'questions'
-    ANSWERS = 'answers'
+    @classmethod
+    def nonsystem(cls: type[T]) -> list[T]:
+        return [e for e in cls if e.value not in [0, 11, 12]]
 
 
 class Role(str, Enum):
@@ -34,6 +41,7 @@ class GamePhase(str, Enum):
 
     """
 
+    BEGIN = 'BEGIN'
     NIGHT = 'NIGHT'
     NIGHT_VOTE = 'NIGHT_VOTE'
     RESOLVE_NIGHT = 'RESOLVE_NIGHT'
@@ -42,8 +50,12 @@ class GamePhase(str, Enum):
     HOST_DECISION = 'HOST_DECISION'
     GAME_OVER = 'GAME_OVER'
 
+    @classmethod
+    def nonsystem(cls: type[T]) -> list[T]:
+        return [e for e in cls if e.value not in ['BEGIN', 'GAME_OVER']]
 
-class TargetAudience(str, Enum):
+
+class Audience(str, Enum):
     """Intended audience for a message.
 
     - `ALL`: all living agents
@@ -63,9 +75,25 @@ class AgentStatus(str, Enum):
 
 
 class HostDecisionAction(str, Enum):
-    """Possible actions a host can take at the HOST_DECISION phase."""
+    """Possible actions a host can take at the HOST_DECISION phase.
+
+    - APPROVE decision
+    - REJECT decision
+    - OVERRIDE decision
+    - NOTHING skip decision
+    - WAIT for decision
+
+    """
 
     APPROVE = 'APPROVE'
     REJECT = 'REJECT'
     OVERRIDE = 'OVERRIDE'
     NOTHING = 'NOTHING'
+    WAIT = 'WAIT'
+
+
+class MessageType(Enum):
+    """Type of message"""
+
+    MESSAGE = 0
+    VOTE = 1
