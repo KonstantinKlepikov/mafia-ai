@@ -48,7 +48,7 @@ class Game:
         self.agents: dict[Agent, AgentLogic] = {}
         self._game_task: asyncio.Task | None = None  # type: ignore[type-arg]
 
-    def start(self) -> None:
+    def start_game_loop(self) -> None:
         """Initialise roles/personas and launch the game loop.
 
         TODO: test me
@@ -59,7 +59,6 @@ class Game:
             return
 
         self.clear()
-        self.shared.begin()
 
         for a in chain(self.shared.mafia, self.shared.citizen):
             self.agents[a] = AgentLogic(
@@ -93,46 +92,51 @@ class Game:
         TODO: test me
         """
         try:
-            while self.shared.game_active:
-                logger.info('--- NIGHT ---')
-                self.shared.phase = GamePhase.NIGHT
-                await self._run_speak_phase(audience=Audience.MAFIA_ONLY)
+            while True:
+                if self.shared.game_active:
+                    logger.info('--- NIGHT ---')
+                    self.shared.phase = GamePhase.NIGHT
+                    await self._run_speak_phase(audience=Audience.MAFIA_ONLY)
 
-                logger.info('--- NIGHT_VOTE ---')
-                self.shared.phase = GamePhase.NIGHT_VOTE
-                night_votes = await self._collect_votes(audience=Audience.MAFIA_ONLY)
-                self._publish_votes(votes=night_votes)
+                    logger.info('--- NIGHT_VOTE ---')
+                    self.shared.phase = GamePhase.NIGHT_VOTE
+                    night_votes = await self._collect_votes(
+                        audience=Audience.MAFIA_ONLY
+                    )
+                    self._publish_votes(votes=night_votes)
 
-                logger.info('--- RESOLVE_NIGHT ---')
-                self.shared.phase = GamePhase.RESOLVE_NIGHT
-                to_eliminate = self._resolve_votes(votes=night_votes)
-                try:
-                    self.shared.alive_agent_by_name(name=to_eliminate).kill()
-                    self.shared.set_status()
-                except NotaliveAgentError:
-                    ...
-                if self._check_and_handle_win():
-                    break
+                    logger.info('--- RESOLVE_NIGHT ---')
+                    self.shared.phase = GamePhase.RESOLVE_NIGHT
+                    to_eliminate = self._resolve_votes(votes=night_votes)
+                    try:
+                        self.shared.alive_agent_by_name(name=to_eliminate).kill()
+                        self.shared.set_status()
+                    except NotaliveAgentError:
+                        ...
+                    if self._check_and_handle_win():
+                        break
 
-                logger.info('--- DAY ---')
-                self.shared.phase = GamePhase.DAY
-                await self._run_speak_phase(audience=Audience.ALL)
+                    logger.info('--- DAY ---')
+                    self.shared.phase = GamePhase.DAY
+                    await self._run_speak_phase(audience=Audience.ALL)
 
-                logger.info('--- DAY_VOTE ---')
-                self.shared.phase = GamePhase.DAY_VOTE
-                day_votes = await self._collect_votes(audience=Audience.ALL)
-                self._publish_votes(votes=day_votes)
+                    logger.info('--- DAY_VOTE ---')
+                    self.shared.phase = GamePhase.DAY_VOTE
+                    day_votes = await self._collect_votes(audience=Audience.ALL)
+                    self._publish_votes(votes=day_votes)
 
-                logger.info('--- HOST_DECISION ---')
-                self.shared.phase = GamePhase.HOST_DECISION
-                eliminated = await self._wait_for_host_decision(votes=day_votes)
-                if eliminated:
-                    eliminated.kill()
-                    self.shared.set_status()
-                if self._check_and_handle_win():
-                    break
+                    logger.info('--- HOST_DECISION ---')
+                    self.shared.phase = GamePhase.HOST_DECISION
+                    eliminated = await self._wait_for_host_decision(votes=day_votes)
+                    if eliminated:
+                        eliminated.kill()
+                        self.shared.set_status()
+                    if self._check_and_handle_win():
+                        break
 
-                self.shared.round + 1
+                    self.shared.round + 1
+
+                await asyncio.sleep(0.17)
 
         except asyncio.CancelledError:
             logger.info('Game loop cancelled')

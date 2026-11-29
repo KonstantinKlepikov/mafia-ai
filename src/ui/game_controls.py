@@ -16,16 +16,14 @@ class GameControls:
         shared: Shared,
     ) -> None:
         self._on_game_started = on_game_started
-        self._event_log: list[str] = []
-        self._log_view = ft.ListView(
-            spacing=4,
-            padding=10,
-            auto_scroll=True,
-            height=200,
-        )
-        self._start_button = ft.ElevatedButton(
-            '🚀 Start New Game',
+        self._start_button = ft.Button(
+            '▶︎ Start New Game',
             on_click=self._handle_start_game,  # type: ignore[arg-type]
+            width=300,
+        )
+        self._pause_button = ft.Button(
+            '⏸ Pause',
+            on_click=self._handle_pause_game,  # type: ignore[arg-type]
             width=300,
         )
         self._shared = shared
@@ -34,15 +32,8 @@ class GameControls:
         """Return Flet control for this component."""
         return ft.Column(
             controls=[
-                ft.Text('🎮 Game Control', size=20, weight=ft.FontWeight.BOLD),
                 self._start_button,
-                ft.Divider(height=10),
-                ft.Text('Event log (last 10 entries)', size=12),
-                ft.Container(
-                    content=self._log_view,
-                    border=ft.Border.all(1, ft.Colors.OUTLINE),
-                    border_radius=8,
-                ),
+                self._pause_button,
             ],
             expand=True,
         )
@@ -51,7 +42,6 @@ class GameControls:
         """Handle start game button click to begin a game."""
         try:
             self._shared.begin()
-            self.add_log_entry('Game started')
             await self._on_game_started()
             if e.page:
                 e.page.show_dialog(
@@ -69,13 +59,22 @@ class GameControls:
                     )
                 )
 
-    def add_log_entry(self, entry: str) -> None:
-        """Add entry to event log."""
-        self._event_log.append(entry)
-        if len(self._event_log) > 10:
-            self._event_log = self._event_log[-10:]
-
-        self._log_view.controls = [
-            ft.Text(f'• {e}', size=12) for e in reversed(self._event_log)
-        ]
-        self._log_view.update()
+    async def _handle_pause_game(self, e: ft.ControlEvent) -> None:
+        """Handle pause or resume game."""
+        try:
+            msg = self._shared.pause()
+            if e.page:
+                e.page.show_dialog(
+                    ft.SnackBar(
+                        content=ft.Text(msg),
+                        bgcolor=ft.Colors.GREEN,
+                    )
+                )
+        except Exception as exc:
+            if e.page:
+                e.page.show_dialog(
+                    ft.SnackBar(
+                        content=ft.Text(f'Error: {exc.__str__()}'),
+                        bgcolor=ft.Colors.RED,
+                    )
+                )

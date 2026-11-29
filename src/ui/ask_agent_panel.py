@@ -1,7 +1,7 @@
 import flet as ft
 
 from core import Shared
-from schemas import AgentName, Ask
+from schemas import AgentName, Ask, Audience, Message, MessageType
 
 
 class AskAgentPanel:
@@ -14,7 +14,7 @@ class AskAgentPanel:
     def __init__(self, shared: Shared) -> None:
         self._agent_dropdown = ft.Dropdown(
             label='Agent',
-            width=300,
+            width=600,
             options=[],
         )
         self._question_field = ft.TextField(
@@ -22,13 +22,13 @@ class AskAgentPanel:
             multiline=True,
             min_lines=3,
             max_lines=5,
-            width=300,
+            width=600,
             hint_text='Are you mafia?',
         )
-        self._ask_button = ft.ElevatedButton(
+        self._ask_button = ft.Button(
             '📨 Ask',
             on_click=self._handle_ask,  # type: ignore[arg-type]
-            width=300,
+            width=600,
         )
         self._shared = shared
 
@@ -80,6 +80,15 @@ class AskAgentPanel:
             return
 
         try:
+            self._shared.messages.append(
+                Message(
+                    type=MessageType.MESSAGE,
+                    source=AgentName.Mayjor,
+                    target=AgentName[agent_name],
+                    content=question,
+                    audience=Audience.ALL,
+                )
+            )
             self._shared.asks.append(
                 Ask(target=AgentName[agent_name], content=question)
             )
@@ -93,6 +102,7 @@ class AskAgentPanel:
                         bgcolor=ft.Colors.GREEN,
                     )
                 )
+
         except Exception as exc:
             if e.page:
                 e.page.show_dialog(

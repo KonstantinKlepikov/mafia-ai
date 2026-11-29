@@ -17,13 +17,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Ollama binary
 RUN curl -fsSL https://ollama.ai/install.sh | sh
 
-# Verify Ollama installation
-RUN ollama --version
+# Verify the Ollama executable without requiring a running server
+RUN command -v ollama && test -x "$(command -v ollama)"
 
-# Install Poetry
-RUN curl -sSL https://install.python-poetry.org | python3 -
-
-ENV PATH="/root/.local/bin:$PATH"
+# Install the Poetry version that generated the lockfile
+RUN pip install --no-cache-dir "poetry==2.1.2"
 
 # Copy Poetry configuration
 COPY pyproject.toml poetry.lock ./

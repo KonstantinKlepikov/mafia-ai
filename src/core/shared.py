@@ -82,18 +82,6 @@ class Shared:
         except IndexError:
             raise NotaliveAgentError(f'{name.name} not alive')
 
-    def unpublished_messages(self) -> list[Message]:
-        """Get unpublished messages
-
-        TODO: test me
-
-        """
-        return (
-            self.messages[self.published_num + 1 :]  # noqa: E203
-            if len(self.messages) > self.published_num
-            else []
-        )
-
     def get_ask(self) -> Ask:
         """Get first ask
 
@@ -128,3 +116,11 @@ class Shared:
         self.messages.clear()
         self.init_game_state()
         self.game_active = True
+
+    def pause(self) -> str:
+        """Pause or resume game"""
+        if self.game_active:
+            self.game_active = False
+            return 'Game paused!'
+        self.game_active = True
+        return 'Game resumed!'

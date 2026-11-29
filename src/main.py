@@ -20,7 +20,7 @@ def main() -> None:
     async def flet_main(page: ft.Page) -> None:
         """Flet application entry point."""
         try:
-            game.start()
+            game.start_game_loop()
             await app.start(page)
             # Keep the page alive
             page.on_disconnect = lambda _: None

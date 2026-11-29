@@ -24,6 +24,9 @@ class Agent(BaseModel):
     role: Role
     status: AgentStatus = AgentStatus.ALIVE
 
+    def __hash__(self) -> int:
+        return hash(self.name.name)
+
     def kill(self) -> None:
         self.status = AgentStatus.ELIMINATED
 

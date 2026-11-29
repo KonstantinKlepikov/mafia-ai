@@ -5,20 +5,10 @@ from schemas import AgentName, GamePhase, HostDecision, HostDecisionAction
 
 
 class HostDecisionPanel:
-    """Host decision panel component.
+    """Host decision panel component."""
 
-    Shown only during HOST_DECISION phase.
-    Provides Approve/Reject/Override buttons.
-
-    """
-
-    def __init__(
-        self,
-        on_decision_fn,  # type: ignore[no-untyped-def]
-        shared: Shared,
-    ) -> None:
-        self._on_decision_fn = on_decision_fn
-        self._visible = False
+    def __init__(self, shared: Shared) -> None:
+        # self._visible = False
         self._shared = shared
 
         self._override_dropdown = ft.Dropdown(
@@ -26,17 +16,17 @@ class HostDecisionPanel:
             width=200,
             options=[],
         )
-        self._approve_button = ft.ElevatedButton(
+        self._approve_button = ft.Button(
             '✅ Approve',
             on_click=self._handle_approve,  # type: ignore[arg-type]
             bgcolor=ft.Colors.GREEN,
             color=ft.Colors.WHITE,
         )
-        self._reject_button = ft.ElevatedButton(
+        self._reject_button = ft.Button(
             '❌ Reject',
             on_click=self._handle_reject,  # type: ignore[arg-type]
         )
-        self._override_button = ft.ElevatedButton(
+        self._override_button = ft.Button(
             '🔁 Override',
             on_click=self._handle_override,  # type: ignore[arg-type]
         )
@@ -75,7 +65,7 @@ class HostDecisionPanel:
             padding=10,
             border=ft.Border.all(2, ft.Colors.ORANGE),
             border_radius=8,
-            visible=False,
+            # visible=False,
         )
 
     def build(self) -> ft.Control:
@@ -84,9 +74,8 @@ class HostDecisionPanel:
 
     def update_visibility(self) -> None:
         """Update panel visibility based on game phase."""
-        should_show = self._shared.phase is GamePhase.HOST_DECISION
 
-        if should_show:
+        if self._shared.phase is GamePhase.HOST_DECISION:
             self._override_dropdown.options = [
                 ft.DropdownOption(
                     key=a.name.name,
@@ -100,7 +89,6 @@ class HostDecisionPanel:
                 )
             self._override_dropdown.update()
 
-        self._container.visible = should_show
         self._container.update()
 
     async def _send_decision(
@@ -112,7 +100,6 @@ class HostDecisionPanel:
         """Send decision."""
         try:
             self._shared.host_decision = decision
-            await self._on_decision_fn(success_msg)
             if page:
                 page.show_dialog(
                     ft.SnackBar(

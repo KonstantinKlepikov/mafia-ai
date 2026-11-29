@@ -44,16 +44,12 @@ class MafiaAdminApp:
         page.width = self.ui_settings.window_width
         page.height = self.ui_settings.window_height
 
-        self._message_feed = MessageFeed()
+        self._message_feed = MessageFeed(shared=self.shared)
         self._status_panel = StatusPanel(shared=self.shared)
-
+        self._host_decision_panel = HostDecisionPanel(shared=self.shared)
+        self._ask_agent_panel = AskAgentPanel(shared=self.shared)
         self.game_controls = GameControls(
             on_game_started=self._on_game_started,
-            shared=self.shared,
-        )
-        self._ask_agent_panel = AskAgentPanel(shared=self.shared)
-        self._host_decision_panel = HostDecisionPanel(
-            on_decision_fn=self._on_host_decision,
             shared=self.shared,
         )
 
@@ -70,17 +66,16 @@ class MafiaAdminApp:
             expand=True,
             spacing=10,
         )
-
         col_controls = ft.Column(
             controls=[self.game_controls.build()],
             expand=1,
         )
         col_ask = ft.Column(
             controls=[self._ask_agent_panel.build()],
-            expand=1,
+            expand=2,
         )
         row_bottom = ft.Row(
-            controls=[col_controls, col_ask],
+            controls=[col_ask, col_controls],
             spacing=10,
         )
 
@@ -89,7 +84,7 @@ class MafiaAdminApp:
                 content=ft.Column(
                     controls=[
                         ft.Text(
-                            '🃏 Mafia-AI — Game Host UI',
+                            'Mafia-AI',
                             size=28,
                             weight=ft.FontWeight.BOLD,
                         ),
@@ -136,24 +131,10 @@ class MafiaAdminApp:
         """Update UI with latest data from game service and event bus."""
 
         self._status_panel.update_state()
-
-        if self._ask_agent_panel:
-            self._ask_agent_panel.update_agents()
-
-        if self._host_decision_panel:
-            self._host_decision_panel.update_visibility()
-
-        for feed in self.shared.unpublished_messages():
-            self._message_feed.add_message(feed)
-            self.shared.published_num += 1
+        self._ask_agent_panel.update_agents()
+        self._host_decision_panel.update_visibility()
+        self._message_feed.update_feed()
 
     async def _on_game_started(self) -> None:
         """Handle game started event."""
         self._message_feed.clear()
-        if self.game_controls:
-            self.game_controls.add_log_entry('Game started')
-
-    async def _on_host_decision(self, log_msg: str) -> None:
-        """Handle host decision event."""
-        if self.game_controls:
-            self.game_controls.add_log_entry(log_msg)
