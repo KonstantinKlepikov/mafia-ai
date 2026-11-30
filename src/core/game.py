@@ -89,7 +89,6 @@ class Game:
             logger.info('A game is already in progress.')
             return
 
-        # self._restart()
         self._clear()
         self._game_task = asyncio.create_task(self._run_game_loop())
         logger.info('Game loop start.')
