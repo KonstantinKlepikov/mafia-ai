@@ -9,7 +9,7 @@ from .enums import (
     Role,
 )
 from .exceptions import NotaliveAgentError, VotingError
-from .game_schemas import Agent, Ask, HostDecision, Message, MessageTask, VoteEvent
+from .game_schemas import Agent, Ask, HostDecision, Message, VoteEvent
 
 __all__ = [
     'Agent',
@@ -23,7 +23,6 @@ __all__ = [
     'VotingError',
     'Message',
     'VoteEvent',
-    'MessageTask',
     'NotaliveAgentError',
     'MEMORY_PATH',
     'MessageType',

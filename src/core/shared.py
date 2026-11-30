@@ -28,6 +28,7 @@ class Shared:
         self.messages: list[Message] = []
         self.asks: list[Ask] = []
         self.game_active: bool = False
+        self.game_need_restart: bool = False
         self.host_decision: HostDecision = HostDecision(target=AgentName.NoOne)
         self.published_num: int = 0
 
@@ -106,6 +107,7 @@ class Shared:
         self.messages = []
         self.asks = []
         self.game_active = False
+        self.game_need_restart = False
         self.host_decision = HostDecision(target=AgentName.NoOne)
         self.published_num = 0
 
@@ -115,6 +117,8 @@ class Shared:
         self.set_status()
         self.messages.clear()
         self.init_game_state()
+
+    def active(self) -> None:
         self.game_active = True
 
     def pause(self) -> str:

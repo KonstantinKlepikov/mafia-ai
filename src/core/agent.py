@@ -12,7 +12,6 @@ from schemas import (
     AgentName,
     Audience,
     Message,
-    MessageTask,
     MessageType,
     VoteEvent,
 )
@@ -95,7 +94,7 @@ class AgentLogic:
     def _make_messages_hystory(self) -> str:
         return ''
 
-    async def generate_message(self, message_task: MessageTask) -> Message:
+    async def generate_message(self, audience: Audience) -> Message:
         """Generate a message
 
         TODO: build me, test me
@@ -105,9 +104,8 @@ class AgentLogic:
         return Message(
             type=MessageType.MESSAGE,
             source=self.agent.name,
-            target=message_task.target,
-            content='',
-            audience=message_task.audience,
+            content='test',
+            audience=audience,
         )
 
     async def generate_vote(self, audience: Audience) -> VoteEvent:
@@ -126,7 +124,7 @@ class AgentLogic:
             audience=audience,
         )
 
-    async def answer_question(self, message_task: MessageTask) -> Message:
+    async def answer_question(self, audience: Audience) -> Message:
         """Generate answer to host question.
 
         Returns:
@@ -138,7 +136,6 @@ class AgentLogic:
         return Message(
             type=MessageType.MESSAGE,
             source=self.agent.name,
-            target=message_task.target,
-            content='',
-            audience=message_task.audience,
+            content='test query',
+            audience=audience,
         )

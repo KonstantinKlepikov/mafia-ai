@@ -41,12 +41,9 @@ class MessageFeed:
         """Add message to feed."""
         icon = '🌙' if msg.audience is Audience.MAFIA_ONLY else '☀️'
         if msg.type is MessageType.MESSAGE:
-            content = (
-                f'{icon}: message from {msg.source.name} to '
-                f'{msg.target.name}: {msg.content}'
-            )
+            content = f'{icon}: message from {msg.source.name} → {msg.content}'
         elif msg.type is MessageType.VOTE:
-            content = f'{icon}: voting {msg.source.name} → {msg.target.name}'
+            content = f'{icon}: voting {msg.source.name} → {msg.content}'
         else:
             content = 'Empty message'
 

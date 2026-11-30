@@ -8,7 +8,6 @@ class HostDecisionPanel:
     """Host decision panel component."""
 
     def __init__(self, shared: Shared) -> None:
-        # self._visible = False
         self._shared = shared
 
         self._override_dropdown = ft.Dropdown(
@@ -65,7 +64,6 @@ class HostDecisionPanel:
             padding=10,
             border=ft.Border.all(2, ft.Colors.ORANGE),
             border_radius=8,
-            # visible=False,
         )
 
     def build(self) -> ft.Control:

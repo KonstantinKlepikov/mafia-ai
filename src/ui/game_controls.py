@@ -41,7 +41,7 @@ class GameControls:
     async def _handle_start_game(self, e: ft.ControlEvent) -> None:
         """Handle start game button click to begin a game."""
         try:
-            self._shared.begin()
+            self._shared.game_need_restart = True
             await self._on_game_started()
             if e.page:
                 e.page.show_dialog(

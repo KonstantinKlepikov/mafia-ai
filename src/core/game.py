@@ -1,6 +1,5 @@
 import asyncio
 from collections import Counter
-from itertools import chain
 
 from loguru import logger
 from ollama import AsyncClient
@@ -13,7 +12,6 @@ from schemas import (
     GamePhase,
     HostDecisionAction,
     Message,
-    MessageTask,
     MessageType,
     NotaliveAgentError,
     VoteEvent,
@@ -48,6 +46,39 @@ class Game:
         self.agents: dict[Agent, AgentLogic] = {}
         self._game_task: asyncio.Task | None = None  # type: ignore[type-arg]
 
+    def _set_agent_logics(self) -> None:
+        """Set agents logic"""
+        if not self.shared.shuffled:
+            logger.warning('Empty agents')
+        for a in self.shared.shuffled:
+            self.agents[a] = AgentLogic(
+                agent=a,
+                ollama=self.ollama,
+                settings=self.settings,
+                shared=self.shared,
+            )
+
+    def _clear(self) -> None:
+        """Clear game
+
+        TODO: test me
+
+        """
+        self.agents.clear()
+        self.shared.clear()
+        logger.info('Game clear.')
+
+    def _restart(self) -> None:
+        """Initialise roles/personas and launch the game loop.
+
+        TODO: test me
+
+        """
+        self.shared.begin()
+        self._set_agent_logics()
+        self.shared.active()
+        logger.info('Game restart.')
+
     def start_game_loop(self) -> None:
         """Initialise roles/personas and launch the game loop.
 
@@ -58,20 +89,12 @@ class Game:
             logger.info('A game is already in progress.')
             return
 
-        self.clear()
-
-        for a in chain(self.shared.mafia, self.shared.citizen):
-            self.agents[a] = AgentLogic(
-                agent=a,
-                ollama=self.ollama,
-                settings=self.settings,
-                shared=self.shared,
-            )
-
+        # self._restart()
+        self._clear()
         self._game_task = asyncio.create_task(self._run_game_loop())
-        logger.info('Game begin.')
+        logger.info('Game loop start.')
 
-    def clear(self) -> None:
+    def stop_game_loop(self) -> None:
         """Clear game
 
         TODO: test me
@@ -79,9 +102,8 @@ class Game:
         """
         if self._game_task is not None and not self._game_task.done():
             self._game_task.cancel()
-        self.agents.clear()
-        self.shared.clear()
-        logger.info('Game clear.')
+        self._clear()
+        logger.info('Game loop stop.')
 
     def _get_agent_by_name(self, target: AgentName) -> Agent:
         return [k for k in self.agents.keys() if k.name is target][0]
@@ -93,6 +115,8 @@ class Game:
         """
         try:
             while True:
+                if self.shared.game_need_restart:
+                    self._restart()
                 if self.shared.game_active:
                     logger.info('--- NIGHT ---')
                     self.shared.phase = GamePhase.NIGHT
@@ -127,10 +151,7 @@ class Game:
 
                     logger.info('--- HOST_DECISION ---')
                     self.shared.phase = GamePhase.HOST_DECISION
-                    eliminated = await self._wait_for_host_decision(votes=day_votes)
-                    if eliminated:
-                        eliminated.kill()
-                        self.shared.set_status()
+                    await self._wait_for_host_decision(votes=day_votes)
                     if self._check_and_handle_win():
                         break
 
@@ -146,53 +167,36 @@ class Game:
 
     async def _safe_generate(
         self,
-        agent: Agent,
-        message_task: MessageTask,
+        logic: AgentLogic,
+        audience: Audience,
+        count: int = 1,
     ) -> None:
         """Generate any count of messages safely
 
         Args:
-            agent (Agent): agent
-            message_task (MessageTask): task for messaging
+            logic (AgentLogic): agent logic
+            audience (Audience): target for messaging
+            count (int) of generated messages. Default to 1.
 
         TODO: test me
         TODO: is sleepe release loop?
         """
-        while message_task.count:
+        while count > 0:
             try:
-                message = await self.agents[agent].generate_message(
-                    message_task=message_task,
-                )
+                message = await logic.generate_message(audience=audience)
                 self.shared.messages.append(message)
 
             except Exception as exc:
-                logger.error(
-                    f'Agent {agent.name} generate_message failed: '
+                logger.warning(
+                    f'Agent {logic.agent.name.name} generate_message failed: '
                     f'{exc.__class__.__name__}: {exc.__str__()}'
                 )
-            message_task.count -= 1
-            await asyncio.sleep(0)
+            count -= 1
             logger.info(
-                f'Agent {agent.name} generates message, and has count '
-                f'left:{message_task.count}'
+                f'Agent {logic.agent.name.name} generates message, and has count '
+                f'left:{count}'
             )
             await asyncio.sleep(0)
-
-    def _make_message_task(self, agent: Agent, audience: Audience) -> MessageTask:
-        """Make message task
-
-        Args:
-            agent (Agent): agent
-            audience (Audience): target for messaging
-
-        Returns:
-            MessageTask: mressage task
-
-        TODO: randomly generate target (prefered for ALL, in some case to another agent,
-        from mafia or from citizen.)
-        TODO: randomly generate a count, based on agent temperament
-        """
-        return MessageTask(target=AgentName.All, audience=audience)
 
     def _sources(self, audience: Audience) -> set[Agent]:
         """Generate sources for messaging and voting
@@ -218,22 +222,19 @@ class Game:
             audience (Audience): audience for current speaking
 
         TODO: test me
+        TODO: randomly count of messages (based on persona character)
 
         """
         sources = self._sources(audience=audience)
-
         tasks: list[asyncio.Task] = []
 
         try:
             async with asyncio.TaskGroup() as tg:
                 for agent in sources:
-                    message_task = self._make_message_task(
-                        agent=agent,
-                        audience=audience,
-                    )
+                    logic = self.agents[agent]
                     tasks.append(
                         tg.create_task(
-                            self._safe_generate(agent=agent, message_task=message_task)
+                            self._safe_generate(logic=logic, audience=audience)
                         )
                     )
         except Exception as exc:
@@ -314,13 +315,12 @@ class Game:
                 Message(
                     type=MessageType.VOTE,
                     source=vote.source,
-                    target=AgentName.All,
-                    content='',
+                    content=vote.target.name,
                     audience=vote.audience,
                 )
             )
 
-    async def _wait_for_host_decision(self, votes: list[VoteEvent]) -> None | Agent:
+    async def _wait_for_host_decision(self, votes: list[VoteEvent]) -> None:
         """Block until the host submits a decision, then resolve the elimination.
 
         Args:
@@ -334,15 +334,17 @@ class Game:
         TODO: test me
 
         """
-        while self.shared.host_decision is HostDecisionAction.WAIT:
-            await asyncio.sleep(0)
+        while self.shared.host_decision.action is HostDecisionAction.WAIT:
+            await asyncio.sleep(0.17)
 
         target = self._resolve_votes(votes=votes)
         if self.shared.host_decision.action == HostDecisionAction.APPROVE:
-            return self._get_agent_by_name(target=target)
+            decision = self._get_agent_by_name(target=target)
+            decision.kill()
         if self.shared.host_decision.action == HostDecisionAction.OVERRIDE:
-            return self._get_agent_by_name(target=self.shared.host_decision.target)
-        return None
+            decision = self._get_agent_by_name(target=self.shared.host_decision.target)
+            decision.kill()
+        self.shared.set_status()
 
     def _check_and_handle_win(self) -> bool:
         """Check win conditions and set GAME_OVER phase if the game has ended.

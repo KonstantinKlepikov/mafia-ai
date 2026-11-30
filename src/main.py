@@ -18,7 +18,11 @@ def main() -> None:
     setup_logging(level=settings.log_level)
 
     async def flet_main(page: ft.Page) -> None:
-        """Flet application entry point."""
+        """Flet application entry point.
+
+        TODO: we need shotdown for loop (context)
+
+        """
         try:
             game.start_game_loop()
             await app.start(page)
