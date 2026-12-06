@@ -16,5 +16,9 @@ class VotingError(RootException):
     """Voting error"""
 
 
+class AgentByNameError(RootException):
+    """Voting error"""
+
+
 class NotaliveAgentError(RootException):
     """Not alive agent"""

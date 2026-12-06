@@ -4,6 +4,7 @@ from langchain.agents import create_agent
 from langgraph.graph.state import CompiledStateGraph
 from loguru import logger
 from ollama import AsyncClient
+import asyncio
 
 from config import MafiaSettings
 from schemas import (
@@ -101,6 +102,7 @@ class AgentLogic:
         TODO: generate, based on role
 
         """
+        await asyncio.sleep(0.5)
         return Message(
             type=MessageType.MESSAGE,
             source=self.agent.name,
@@ -118,6 +120,7 @@ class AgentLogic:
         TODO: repeat call llm for vote
 
         """
+        await asyncio.sleep(0.5)
         return VoteEvent(
             source=self.agent.name,
             target=AgentName.Mayjor,
@@ -133,6 +136,7 @@ class AgentLogic:
         TODO: test me
 
         """
+        await asyncio.sleep(0.5)
         return Message(
             type=MessageType.MESSAGE,
             source=self.agent.name,

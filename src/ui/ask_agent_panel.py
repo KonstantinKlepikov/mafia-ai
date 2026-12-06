@@ -1,7 +1,7 @@
 import flet as ft
 
 from core import Shared
-from schemas import AgentName, Ask, Audience, Message, MessageType
+from schemas import AgentName, Ask, Audience, Message, MessageType, NotaliveAgentError
 
 
 class AskAgentPanel:
@@ -57,10 +57,12 @@ class AskAgentPanel:
                 )
                 for a in self._shared.alive
             ]
-            if self._agent_dropdown.value not in self._shared.alive:
-                self._agent_dropdown.value = (
-                    self._shared.alive[0].name.name if self._shared.alive else None
-                )
+            if self._agent_dropdown.value:
+                try:
+                    name = AgentName[self._agent_dropdown.value]
+                    self._shared.alive_agent_by_name(name=name)
+                except NotaliveAgentError:
+                    self._agent_dropdown.value = None
 
         self._agent_dropdown.update()
 

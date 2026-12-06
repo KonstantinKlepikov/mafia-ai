@@ -5,7 +5,7 @@ from schemas import AgentName, GamePhase, HostDecision, HostDecisionAction
 
 
 class HostDecisionPanel:
-    """Host decision panel component."""
+    """Mayjor decision panel component."""
 
     def __init__(self, shared: Shared) -> None:
         self._shared = shared
@@ -34,19 +34,9 @@ class HostDecisionPanel:
             content=ft.Column(
                 controls=[
                     ft.Text(
-                        '⚖️ Host Decision Required',
+                        '⚖️ Mayjor Decision',
                         size=20,
                         weight=ft.FontWeight.BOLD,
-                    ),
-                    ft.Container(
-                        content=ft.Text(
-                            'Phase: HOST_DECISION — choose an action below',
-                            size=14,
-                            color=ft.Colors.ORANGE,
-                        ),
-                        bgcolor=ft.Colors.ORANGE_100,
-                        padding=10,
-                        border_radius=8,
                     ),
                     ft.Row(
                         controls=[
@@ -56,7 +46,6 @@ class HostDecisionPanel:
                             self._override_button,
                         ],
                         spacing=10,
-                        alignment=ft.MainAxisAlignment.CENTER,
                     ),
                 ],
                 spacing=10,
@@ -64,6 +53,7 @@ class HostDecisionPanel:
             padding=10,
             border=ft.Border.all(2, ft.Colors.ORANGE),
             border_radius=8,
+            disabled=True,
         )
 
     def build(self) -> ft.Control:
@@ -73,7 +63,11 @@ class HostDecisionPanel:
     def update_visibility(self) -> None:
         """Update panel visibility based on game phase."""
 
-        if self._shared.phase is GamePhase.HOST_DECISION:
+        if (
+            self._shared.phase is GamePhase.HOST_DECISION
+            and self._shared.host_decision.update
+        ):
+            self._container.disabled = False
             self._override_dropdown.options = [
                 ft.DropdownOption(
                     key=a.name.name,
@@ -81,13 +75,10 @@ class HostDecisionPanel:
                 )
                 for a in self._shared.alive
             ]
-            if self._override_dropdown.value not in self._shared.alive:
-                self._override_dropdown.value = (
-                    self._shared.alive[0].name.name if self._shared.alive else None
-                )
+            self._override_dropdown.value = self._shared.host_decision.day_vote.name
             self._override_dropdown.update()
-
-        self._container.update()
+            self._container.update()
+            self._shared.host_decision.update = False
 
     async def _send_decision(
         self,
@@ -98,6 +89,10 @@ class HostDecisionPanel:
         """Send decision."""
         try:
             self._shared.host_decision = decision
+            self._container.disabled = True
+            self._override_dropdown.value = None
+            self._override_dropdown.update()
+            self._container.update()
             if page:
                 page.show_dialog(
                     ft.SnackBar(
@@ -118,7 +113,7 @@ class HostDecisionPanel:
         """Handle approve button click."""
         await self._send_decision(
             HostDecision(action=HostDecisionAction.APPROVE, target=AgentName.NoOne),
-            'Host: APPROVED majority vote',
+            'Mayjor: APPROVED majority vote',
             e.page,
         )
 
@@ -126,7 +121,7 @@ class HostDecisionPanel:
         """Handle reject button click."""
         await self._send_decision(
             HostDecision(action=HostDecisionAction.REJECT, target=AgentName.NoOne),
-            'Host: REJECTED elimination',
+            'Mayjor: REJECTED elimination',
             e.page,
         )
 

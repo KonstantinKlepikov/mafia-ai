@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,11 +6,6 @@ class MafiaSettings(BaseSettings):
 
     Attrs:
         ollama_model: Name of the model to use for generation.
-        ollama_timeout: Timeout in seconds for each ollama subprocess call.
-        llm_pool_size: Number of parallel model instances (0 = auto-detect).
-        phase_duration_seconds: Max duration per NIGHT / DAY speaking phase.
-        vote_timeout_seconds: Timeout when waiting for all votes to arrive.
-        db_yaml_path: Path to prompts.yaml config file.
         message_max_tokens: Max tokens for agent message generation.
         vote_max_tokens: Max tokens for vote generation.
         log_level: Loguru log level for application logging.
@@ -21,16 +14,8 @@ class MafiaSettings(BaseSettings):
 
     """
 
-    # LLM settings (formerly from LLMSettings)
+    # LLM settings
     ollama_model: str = 'llama3.1:8b'
-    ollama_timeout: int = 120
-    llm_pool_size: int = 0
-
-    # Game settings (formerly from GameSettings)
-    phase_duration_seconds: int = 180
-    vote_timeout_seconds: int = 60
-
-    db_yaml_path: Path = Path('./config/prompts.yaml')
     message_max_tokens: int = 150
     vote_max_tokens: int = 50
     log_level: str = 'INFO'

@@ -1,3 +1,4 @@
+from loguru import logger
 from pydantic import BaseModel
 
 from schemas.enums import (
@@ -29,6 +30,7 @@ class Agent(BaseModel):
 
     def kill(self) -> None:
         self.status = AgentStatus.ELIMINATED
+        logger.info(f'Kill {self.name.name}')
 
 
 class Ask(BaseModel):
@@ -84,8 +86,11 @@ class HostDecision(BaseModel):
     Attrs:
         action (HostDecisionAction): Decision action
         target (AgentName): Agent to eliminate
+        day_vote: result of day voting
 
     """
 
-    action: HostDecisionAction = HostDecisionAction.WAIT
+    action: HostDecisionAction = HostDecisionAction.SKIP
     target: AgentName
+    day_vote: AgentName = AgentName.NoOne
+    update: bool = False

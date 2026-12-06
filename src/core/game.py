@@ -7,6 +7,7 @@ from ollama import AsyncClient
 from config import MafiaSettings
 from schemas import (
     Agent,
+    AgentByNameError,
     AgentName,
     Audience,
     GamePhase,
@@ -58,16 +59,6 @@ class Game:
                 shared=self.shared,
             )
 
-    def _clear(self) -> None:
-        """Clear game
-
-        TODO: test me
-
-        """
-        self.agents.clear()
-        self.shared.clear()
-        logger.info('Game clear.')
-
     def _restart(self) -> None:
         """Initialise roles/personas and launch the game loop.
 
@@ -77,7 +68,7 @@ class Game:
         self.shared.begin()
         self._set_agent_logics()
         self.shared.active()
-        logger.info('Game restart.')
+        logger.info('Game clean and start.')
 
     def start_game_loop(self) -> None:
         """Initialise roles/personas and launch the game loop.
@@ -89,7 +80,6 @@ class Game:
             logger.info('A game is already in progress.')
             return
 
-        self._clear()
         self._game_task = asyncio.create_task(self._run_game_loop())
         logger.info('Game loop start.')
 
@@ -101,13 +91,31 @@ class Game:
         """
         if self._game_task is not None and not self._game_task.done():
             self._game_task.cancel()
-        self._clear()
+        self.agents.clear()
+        self.shared.clear()
         logger.info('Game loop stop.')
 
     def _get_agent_by_name(self, target: AgentName) -> Agent:
-        return [k for k in self.agents.keys() if k.name is target][0]
+        """Get agent by agent name
 
-    async def _run_game_loop(self) -> None:
+        Args:
+            target (AgentName): agnet name
+
+        Raises:
+            AgentByNameError: agent npt exists
+
+        Returns:
+            Agent: agent
+
+        TODO: test me
+
+        """
+        try:
+            return [k for k in self.agents.keys() if k.name is target][0]
+        except IndexError as err:
+            raise AgentByNameError(err.__str__())
+
+    async def _run_game_loop(self) -> None:  # noqa: C901
         """Main finite-state-machine game loop.
 
         TODO: test me
@@ -150,6 +158,11 @@ class Game:
 
                     logger.info('--- HOST_DECISION ---')
                     self.shared.phase = GamePhase.HOST_DECISION
+                    self.shared.host_decision.action = HostDecisionAction.WAIT
+                    self.shared.host_decision.day_vote = self._resolve_votes(
+                        votes=day_votes
+                    )
+                    self.shared.host_decision.update = True
                     await self._wait_for_host_decision(votes=day_votes)
                     if self._check_and_handle_win():
                         break
@@ -159,7 +172,9 @@ class Game:
                 await asyncio.sleep(0.17)
 
         except asyncio.CancelledError:
-            logger.info('Game loop cancelled')
+            logger.warning('Game loop cancelled')
+        except Exception as err:
+            logger.warning(f'{err.__str__()}')
         finally:
             self.shared.game_active = False
             logger.info('Game loop ended')
@@ -333,17 +348,32 @@ class Game:
         TODO: test me
 
         """
+        if self.shared.host_decision.action is HostDecisionAction.SKIP:
+            return
+
         while self.shared.host_decision.action is HostDecisionAction.WAIT:
             await asyncio.sleep(0.17)
 
-        target = self._resolve_votes(votes=votes)
         if self.shared.host_decision.action == HostDecisionAction.APPROVE:
-            decision = self._get_agent_by_name(target=target)
-            decision.kill()
+            try:
+                decision = self._get_agent_by_name(
+                    target=self.shared.host_decision.day_vote
+                )
+                decision.kill()
+            except AgentByNameError:
+                ...
+
         if self.shared.host_decision.action == HostDecisionAction.OVERRIDE:
-            decision = self._get_agent_by_name(target=self.shared.host_decision.target)
-            decision.kill()
+            try:
+                decision = self._get_agent_by_name(
+                    target=self.shared.host_decision.target
+                )
+                decision.kill()
+            except AgentByNameError:
+                ...
         self.shared.set_status()
+        self.shared.host_decision.day_vote = AgentName.NoOne
+        self.shared.host_decision.action = HostDecisionAction.SKIP
 
     def _check_and_handle_win(self) -> bool:
         """Check win conditions and set GAME_OVER phase if the game has ended.

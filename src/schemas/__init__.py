@@ -8,7 +8,7 @@ from .enums import (
     MessageType,
     Role,
 )
-from .exceptions import NotaliveAgentError, VotingError
+from .exceptions import AgentByNameError, NotaliveAgentError, VotingError
 from .game_schemas import Agent, Ask, HostDecision, Message, VoteEvent
 
 __all__ = [
@@ -27,4 +27,5 @@ __all__ = [
     'MEMORY_PATH',
     'MessageType',
     'Ask',
+    'AgentByNameError',
 ]

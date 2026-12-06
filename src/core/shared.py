@@ -1,5 +1,7 @@
 import random
 
+from loguru import logger
+
 from schemas import (
     Agent,
     AgentName,
@@ -47,10 +49,12 @@ class Shared:
         ]
         self.shuffled = self.mafia + self.citizen
         random.shuffle(self.shuffled)
+        logger.info(f'Init agents: {[a.name.name for a in self.shuffled]}')
 
     def init_game_state(self) -> None:
         self.round = 1
         self.phase = GamePhase.BEGIN
+        logger.info(f'Init game state with {self.round=} and {self.phase.value=}')
 
     def set_status(self) -> None:
         """Set statuses of agents
@@ -62,6 +66,7 @@ class Shared:
         self.eliminated = [
             a for a in self.shuffled if a.status is AgentStatus.ELIMINATED
         ]
+        logger.info('Set status')
 
     def alive_agent_by_name(self, name: AgentName) -> Agent:
         """Get agent by name
@@ -81,7 +86,7 @@ class Shared:
         try:
             return agents[0]
         except IndexError:
-            raise NotaliveAgentError(f'{name.name} not alive')
+            raise NotaliveAgentError(f'{name.name} not in alive')
 
     def get_ask(self) -> Ask:
         """Get first ask
@@ -110,6 +115,7 @@ class Shared:
         self.game_need_restart = False
         self.host_decision = HostDecision(target=AgentName.NoOne)
         self.published_num = 0
+        logger.info('Shared is clear')
 
     def begin(self) -> None:
         self.clear()
@@ -117,14 +123,19 @@ class Shared:
         self.set_status()
         self.messages.clear()
         self.init_game_state()
+        logger.info('Shared begin')
 
     def active(self) -> None:
         self.game_active = True
+        logger.info('Shared active -> True')
 
     def pause(self) -> str:
         """Pause or resume game"""
+        logger.info(f'Shared {self.game_active=} before')
         if self.game_active:
             self.game_active = False
+            logger.info(f'Shared {self.game_active=} after')
             return 'Game paused!'
         self.game_active = True
+        logger.info(f'Shared {self.game_active=} after')
         return 'Game resumed!'

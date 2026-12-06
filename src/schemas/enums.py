@@ -90,6 +90,7 @@ class HostDecisionAction(str, Enum):
     OVERRIDE = 'OVERRIDE'
     NOTHING = 'NOTHING'
     WAIT = 'WAIT'
+    SKIP = 'SKIP'
 
 
 class MessageType(Enum):
