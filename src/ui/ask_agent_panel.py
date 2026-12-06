@@ -1,9 +1,7 @@
 import flet as ft
-from dependency_injector.wiring import Provide, inject
 
-from core.game import Game
-from di_containers import Container
-from schemas import AgentSchema
+from core import Shared
+from schemas import AgentName, Ask, Audience, Message, MessageType, NotaliveAgentError
 
 
 class AskAgentPanel:
@@ -13,14 +11,10 @@ class AskAgentPanel:
 
     """
 
-    def __init__(
-        self,
-        get_agents_fn,  # type: ignore[no-untyped-def]
-    ) -> None:
-        self._get_agents_fn = get_agents_fn
+    def __init__(self, shared: Shared) -> None:
         self._agent_dropdown = ft.Dropdown(
             label='Agent',
-            width=300,
+            width=600,
             options=[],
         )
         self._question_field = ft.TextField(
@@ -28,14 +22,15 @@ class AskAgentPanel:
             multiline=True,
             min_lines=3,
             max_lines=5,
-            width=300,
+            width=600,
             hint_text='Are you mafia?',
         )
-        self._ask_button = ft.ElevatedButton(
+        self._ask_button = ft.Button(
             '📨 Ask',
             on_click=self._handle_ask,  # type: ignore[arg-type]
-            width=300,
+            width=600,
         )
+        self._shared = shared
 
     def build(self) -> ft.Control:
         """Return Flet control for this component."""
@@ -49,37 +44,34 @@ class AskAgentPanel:
             expand=True,
         )
 
-    def update_agents(self, agents: dict[int, AgentSchema]) -> None:
+    def update_agents(self) -> None:
         """Update available agents dropdown."""
-        if not agents:
+        if not self._shared.alive:
             self._agent_dropdown.options = []
             self._agent_dropdown.value = None
         else:
             self._agent_dropdown.options = [
                 ft.DropdownOption(
-                    key=str(agent_id),
-                    text=f'{agent_id} · {agent.persona.name}',
+                    key=a.name.name,
+                    text=a.name.name,
                 )
-                for agent_id, agent in agents.items()
+                for a in self._shared.alive
             ]
-            if self._agent_dropdown.value not in agents:
-                self._agent_dropdown.value = (
-                    str(list(agents.keys())[0]) if agents else None
-                )
+            if self._agent_dropdown.value:
+                try:
+                    name = AgentName[self._agent_dropdown.value]
+                    self._shared.alive_agent_by_name(name=name)
+                except NotaliveAgentError:
+                    self._agent_dropdown.value = None
 
         self._agent_dropdown.update()
 
-    @inject
-    async def _handle_ask(
-        self,
-        e: ft.ControlEvent,
-        game: Game = Provide[Container.game],
-    ) -> None:
+    async def _handle_ask(self, e: ft.ControlEvent) -> None:
         """Handle ask button click."""
-        agent_id = self._agent_dropdown.value
+        agent_name = self._agent_dropdown.value
         question = self._question_field.value
 
-        if not agent_id or not question or not question.strip():
+        if not agent_name or not question or not question.strip():
             if e.page:
                 e.page.show_dialog(
                     ft.SnackBar(
@@ -90,7 +82,18 @@ class AskAgentPanel:
             return
 
         try:
-            await game.ask_agent(int(agent_id), question.strip())
+            self._shared.messages.append(
+                Message(
+                    type=MessageType.MESSAGE,
+                    source=AgentName.Mayjor,
+                    target=AgentName[agent_name],
+                    content=question,
+                    audience=Audience.ALL,
+                )
+            )
+            self._shared.asks.append(
+                Ask(target=AgentName[agent_name], content=question)
+            )
             self._question_field.value = ''
             self._question_field.update()
 
@@ -101,6 +104,7 @@ class AskAgentPanel:
                         bgcolor=ft.Colors.GREEN,
                     )
                 )
+
         except Exception as exc:
             if e.page:
                 e.page.show_dialog(

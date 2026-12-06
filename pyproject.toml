@@ -14,15 +14,15 @@ isort = "^8.0"
 PyYAML = "^6.0"
 annotated-types = "^0.7.0"
 python-dotenv = "^1.0.1"
-pydantic = "^2.12.5"
-flet = "0.85.2"
+pydantic = "^2.14.4"
+flet = "1.1.4"
 pydantic-settings = "^2.13.1"
 loguru = "^0.7.3"
 aiosqlite = "^0.20.0"
 requests = "^2.33.1"
-dependency-injector = "^4.49.0"
 asyncstdlib = "^3.14.0"
 ollama = "^0.6.2"
+langchain = "^1.5.0"
 
 
 [tool.poetry.group.dev.dependencies]
