@@ -8,7 +8,7 @@ from core import Shared
 
 from .ask_agent_panel import AskAgentPanel
 from .game_controls import GameControls
-from .host_decision_panel import HostDecisionPanel
+from .decision_panel import HostDecisionPanel
 from .message_feed import MessageFeed
 from .status_panel import StatusPanel
 
@@ -26,7 +26,7 @@ class MafiaAdminApp:
 
     _game_controls: GameControls
     _ask_agent_panel: AskAgentPanel
-    _host_decision_panel: HostDecisionPanel
+    _decision_panel: HostDecisionPanel
     _update_task: asyncio.Task
     _page: ft.Page
     _message_feed: MessageFeed
@@ -46,7 +46,7 @@ class MafiaAdminApp:
 
         self._message_feed = MessageFeed(shared=self.shared)
         self._status_panel = StatusPanel(shared=self.shared)
-        self._host_decision_panel = HostDecisionPanel(shared=self.shared)
+        self._decision_panel = HostDecisionPanel(shared=self.shared)
         self._ask_agent_panel = AskAgentPanel(shared=self.shared)
         self.game_controls = GameControls(
             on_game_started=self._on_game_started,
@@ -90,7 +90,7 @@ class MafiaAdminApp:
                         ),
                         ft.Divider(height=10),
                         row_main,
-                        self._host_decision_panel.build(),
+                        self._decision_panel.build(),
                         ft.Divider(height=10),
                         row_bottom,
                     ],
@@ -132,7 +132,7 @@ class MafiaAdminApp:
 
         self._status_panel.update_state()
         self._ask_agent_panel.update_agents()
-        self._host_decision_panel.update_visibility()
+        self._decision_panel.update_visibility()
         self._message_feed.update_feed()
 
     async def _on_game_started(self) -> None:

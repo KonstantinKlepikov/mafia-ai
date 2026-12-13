@@ -74,7 +74,7 @@ class AgentStatus(str, Enum):
     ELIMINATED = 'ELIMINATED'
 
 
-class HostDecisionAction(str, Enum):
+class DecisionAction(str, Enum):
     """Possible actions a host can take at the HOST_DECISION phase.
 
     - APPROVE decision

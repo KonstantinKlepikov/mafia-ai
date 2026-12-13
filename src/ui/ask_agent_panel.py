@@ -82,7 +82,7 @@ class AskAgentPanel:
             return
 
         try:
-            self._shared.messages.append(
+            self._shared.publish_message(
                 Message(
                     type=MessageType.MESSAGE,
                     source=AgentName.Mayjor,

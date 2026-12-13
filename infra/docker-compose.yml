@@ -11,11 +11,7 @@ services:
     environment:
       # Ollama settings
       - OLLAMA_MODEL=${OLLAMA_MODEL?Variable not set}
-      - OLLAMA_TIMEOUT=${OLLAMA_TIMEOUT:-120}
-      - LLM_POOL_SIZE=${LLM_POOL_SIZE:-0}
       # Game settings
-      - PHASE_DURATION_SECONDS=${PHASE_DURATION_SECONDS:-180}
-      - VOTE_TIMEOUT_SECONDS=${VOTE_TIMEOUT_SECONDS:-60}
       - MESSAGE_MAX_TOKENS=${MESSAGE_MAX_TOKENS:-150}
       - VOTE_MAX_TOKENS=${VOTE_MAX_TOKENS:-50}
       # UI settings

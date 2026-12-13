@@ -5,7 +5,7 @@ from schemas.enums import (
     AgentName,
     AgentStatus,
     Audience,
-    HostDecisionAction,
+    DecisionAction,
     MessageType,
     Role,
 )
@@ -84,13 +84,13 @@ class HostDecision(BaseModel):
     Used at HOST_DECISION phase to finalise day-vote results.
 
     Attrs:
-        action (HostDecisionAction): Decision action
+        action (DecisionAction): Decision action
         target (AgentName): Agent to eliminate
         day_vote: result of day voting
 
     """
 
-    action: HostDecisionAction = HostDecisionAction.SKIP
+    action: DecisionAction = DecisionAction.SKIP
     target: AgentName
     day_vote: AgentName = AgentName.NoOne
     update: bool = False

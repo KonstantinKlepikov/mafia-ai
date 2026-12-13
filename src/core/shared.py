@@ -1,12 +1,15 @@
 import random
+from datetime import UTC, datetime
 
 from loguru import logger
 
 from schemas import (
     Agent,
+    AgentMemory,
     AgentName,
     AgentStatus,
     Ask,
+    GameEvent,
     GamePhase,
     HostDecision,
     Message,
@@ -28,10 +31,12 @@ class Shared:
         self.round: int = 1
         self.phase: GamePhase = GamePhase.BEGIN
         self.messages: list[Message] = []
+        self.events: list[GameEvent] = []
+        self.memories: dict[Agent, AgentMemory] = {}
         self.asks: list[Ask] = []
         self.game_active: bool = False
         self.game_need_restart: bool = False
-        self.host_decision: HostDecision = HostDecision(target=AgentName.NoOne)
+        self.decision: HostDecision = HostDecision(target=AgentName.NoOne)
         self.published_num: int = 0
 
     def init_roles(self) -> None:
@@ -49,6 +54,7 @@ class Shared:
         ]
         self.shuffled = self.mafia + self.citizen
         random.shuffle(self.shuffled)
+        self.memories = {agent: AgentMemory() for agent in self.shuffled}
         logger.info(f'Init agents: {[a.name.name for a in self.shuffled]}')
 
     def init_game_state(self) -> None:
@@ -101,6 +107,21 @@ class Shared:
         """
         return self.asks.pop(0)
 
+    def publish_message(self, message: Message) -> GameEvent:
+        """Publish a UI message and its corresponding journal event."""
+        self.messages.append(message)
+        event = GameEvent(
+            id=len(self.events) + 1,
+            round=self.round,
+            phase=self.phase,
+            audience=message.audience,
+            source=message.source,
+            content=message.content,
+            created_at=datetime.now(UTC),
+        )
+        self.events.append(event)
+        return event
+
     def clear(self) -> None:
         self.alive = []
         self.eliminated = []
@@ -110,10 +131,12 @@ class Shared:
         self.round = 1
         self.phase = GamePhase.BEGIN
         self.messages = []
+        self.events = []
+        self.memories = {}
         self.asks = []
         self.game_active = False
         self.game_need_restart = False
-        self.host_decision = HostDecision(target=AgentName.NoOne)
+        self.decision = HostDecision(target=AgentName.NoOne)
         self.published_num = 0
         logger.info('Shared is clear')
 
