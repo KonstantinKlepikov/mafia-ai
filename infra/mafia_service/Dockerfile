@@ -32,7 +32,6 @@ RUN POETRY_VIRTUALENVS_CREATE=false poetry install --no-root --no-interaction
 # Copy source code
 COPY tests ./tests
 COPY src ./src
-COPY config ./config
 
 ENV PYTHONPATH=/app/src
 

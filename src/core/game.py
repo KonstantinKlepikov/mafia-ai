@@ -10,13 +10,14 @@ from schemas import (
     AgentByNameError,
     AgentName,
     Audience,
-    GamePhase,
     DecisionAction,
+    GamePhase,
     Message,
     MessageType,
     NotaliveAgentError,
     VoteEvent,
 )
+from utils import alwrapper, lwrapper
 
 from .agent import AgentLogic
 from .shared import Shared
@@ -47,6 +48,7 @@ class Game:
         self.agents: dict[Agent, AgentLogic] = {}
         self._game_task: asyncio.Task | None = None  # type: ignore[type-arg]
 
+    @lwrapper(context='Game')
     def _set_agent_logics(self) -> None:
         """Set agents logic"""
         if not self.shared.shuffled:
@@ -59,6 +61,7 @@ class Game:
                 shared=self.shared,
             )
 
+    @lwrapper(context='Game')
     def _restart(self) -> None:
         """Initialise roles/personas and launch the game loop.
 
@@ -70,6 +73,7 @@ class Game:
         self.shared.active()
         logger.info('Game clean and start.')
 
+    @lwrapper(context='Game')
     def start_game_loop(self) -> None:
         """Initialise roles/personas and launch the game loop.
 
@@ -83,6 +87,7 @@ class Game:
         self._game_task = asyncio.create_task(self._run_game_loop())
         logger.info('Game loop start.')
 
+    @lwrapper(context='Game')
     def stop_game_loop(self) -> None:
         """Clear game
 
@@ -95,6 +100,7 @@ class Game:
         self.shared.clear()
         logger.info('Game loop stop.')
 
+    @lwrapper(context='Game')
     def _get_agent_by_name(self, target: AgentName) -> Agent:
         """Get agent by agent name
 
@@ -115,6 +121,7 @@ class Game:
         except IndexError as err:
             raise AgentByNameError(err.__str__())
 
+    @alwrapper(context='Game')
     async def _run_game_loop(self) -> None:  # noqa: C901
         """Main finite-state-machine game loop.
 
@@ -128,6 +135,9 @@ class Game:
                     logger.info('--- NIGHT ---')
                     self.shared.phase = GamePhase.NIGHT
                     await self._run_speak_phase(audience=Audience.MAFIA_ONLY)
+
+                    # FIXME: debug exit (remove me!)
+                    self.shared.game_active = False
 
                     logger.info('--- NIGHT_VOTE ---')
                     self.shared.phase = GamePhase.NIGHT_VOTE
@@ -177,6 +187,7 @@ class Game:
             self.shared.game_active = False
             logger.info('Game loop ended')
 
+    @lwrapper(context='Game')
     def _sources(self, audience: Audience) -> list[Agent]:
         """Generate sources for messaging and voting
 
@@ -202,6 +213,7 @@ class Game:
             if agent in self.shared.alive and agent.name in allowed_names
         ]
 
+    @alwrapper(context='Game')
     async def _run_speak_phase(self, audience: Audience) -> None:
         """Request agents to generate messages during NIGHT or DAY speaking phase.
 
@@ -229,7 +241,7 @@ class Game:
             attempts += 1
             try:
                 message = await self.agents[agent].generate_message(audience=audience)
-                self.shared.publish_message(message)
+                self.shared.messages.append(message)
                 utterances += 1
                 logger.info(
                     f'Agent {agent.name.name} published utterance '
@@ -248,6 +260,7 @@ class Game:
             )
 
     @staticmethod
+    @lwrapper(context='Game')
     def _resolve_votes(votes: list[VoteEvent]) -> AgentName:
         """Return the target with a strict majority.
 
@@ -274,6 +287,7 @@ class Game:
 
         return AgentName.NoOne
 
+    @alwrapper(context='Game')
     async def _collect_votes(self, audience: Audience) -> list[VoteEvent]:
         """Generate any count of voting safely
 
@@ -301,6 +315,7 @@ class Game:
             votes.append(result)
         return votes
 
+    @lwrapper(context='Game')
     def _publish_votes(self, votes: list[VoteEvent]) -> None:
         """Publishe votes as messages
 
@@ -312,8 +327,9 @@ class Game:
 
         """
         for vote in votes:
-            self.shared.publish_message(
+            self.shared.messages.append(
                 Message(
+                    id=self.shared.next_message_id(),
                     type=MessageType.VOTE,
                     source=vote.source,
                     content=vote.target.name,
@@ -321,6 +337,7 @@ class Game:
                 )
             )
 
+    @alwrapper(context='Game')
     async def _wait_for_decision(self, votes: list[VoteEvent]) -> None:
         """Block until the host submits a decision, then resolve the elimination.
 
@@ -358,6 +375,7 @@ class Game:
         self.shared.decision.day_vote = AgentName.NoOne
         self.shared.decision.action = DecisionAction.SKIP
 
+    @lwrapper(context='Game')
     def _check_and_handle_win(self) -> bool:
         """Check win conditions and set GAME_OVER phase if the game has ended.
 

@@ -1,28 +1,24 @@
 from .constants import MEMORY_PATH
-from .agent_schemas import AgentMemory, GameEvent, GameState, MemoryUpdate
 from .enums import (
     AgentName,
     AgentStatus,
     Audience,
-    GamePhase,
     DecisionAction,
+    GamePhase,
     MessageType,
     Role,
 )
 from .exceptions import AgentByNameError, NotaliveAgentError, VotingError
-from .game_schemas import Agent, Ask, HostDecision, Message, VoteEvent
+from .game_schemas import Agent, Ask, Decision, Memory, Message, VoteEvent
 
 __all__ = [
     'Agent',
-    'AgentMemory',
     'AgentName',
     'Role',
     'AgentStatus',
     'GamePhase',
-    'GameEvent',
-    'GameState',
     'DecisionAction',
-    'HostDecision',
+    'Decision',
     'Audience',
     'VotingError',
     'Message',
@@ -30,7 +26,7 @@ __all__ = [
     'NotaliveAgentError',
     'MEMORY_PATH',
     'MessageType',
-    'MemoryUpdate',
     'Ask',
     'AgentByNameError',
+    'Memory',
 ]

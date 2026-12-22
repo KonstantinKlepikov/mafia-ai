@@ -1,7 +1,7 @@
 from functools import cached_property
 
 from langchain.agents import create_agent
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage
 from langchain_ollama import ChatOllama
 from langgraph.graph.state import CompiledStateGraph
 from loguru import logger
@@ -9,19 +9,18 @@ from ollama import AsyncClient
 
 from config import MafiaSettings
 from schemas import (
-    MEMORY_PATH,
     Agent,
     AgentName,
     Audience,
-    GameEvent,
+    Memory,
     Message,
     MessageType,
-    Role,
     VoteEvent,
     VotingError,
 )
+from utils import alwrapper, lwrapper
 
-from .memory import MemoryLogic
+from .prompts import PromptMaker
 from .shared import Shared
 
 
@@ -39,10 +38,13 @@ class AgentLogic:
         self.ollama = ollama
         self.agent = agent
         self.shared = shared
+        self.memory = Memory()
         self._conversation_agent: CompiledStateGraph | None = None
         self._voting_agent: CompiledStateGraph | None = None
+        self._maker = PromptMaker(agent=agent, memory=self.memory, shared=shared)
 
     @cached_property
+    @lwrapper(context='AgentLogic')
     def model(self) -> ChatOllama:
         """Return the LangChain model used by this player's graphs."""
         return ChatOllama(
@@ -51,31 +53,8 @@ class AgentLogic:
             num_predict=self.settings.message_max_tokens,
         )
 
-    @cached_property
-    def memory_logic(self) -> MemoryLogic:
-        """Return the personal memory logic for this player."""
-        return MemoryLogic(
-            model=self.model,
-            settings=self.settings,
-            agent=self.agent,
-        )
-
-    @cached_property
-    def _system_prompt(self) -> str:
-        """Build the agent prompt from available base, role and persona files.
-
-        TODO: test me
-
-        """
-        parts = [
-            self._read_prompt('BASE.md'),
-            f'Your player name is {self.agent.name.name}. ',
-            self._read_prompt(f'{self.agent.role.value}.md'),
-            self._read_prompt(f'{self.agent.name.value}.md'),
-        ]
-        return '\n\n'.join(part for part in parts if part)
-
     @property
+    @lwrapper(context='AgentLogic')
     def conversation_agent(self) -> CompiledStateGraph:
         """Return the conversation graph for this player.
 
@@ -86,8 +65,6 @@ class AgentLogic:
             self._conversation_agent = create_agent(
                 model=self.model,
                 name=f'conversation-{self.agent.name.name}',
-                tools=[],
-                system_prompt=self._system_prompt,
             )
             logger.info(
                 f'Created conversation agent {self.agent.name.name} '
@@ -96,6 +73,7 @@ class AgentLogic:
         return self._conversation_agent
 
     @property
+    @lwrapper(context='AgentLogic')
     def voting_agent(self) -> CompiledStateGraph:
         """Return the voting graph for this player."""
         if self._voting_agent is None:
@@ -106,67 +84,43 @@ class AgentLogic:
                     num_predict=self.settings.vote_max_tokens,
                 ),
                 name=f'vote-{self.agent.name.name}',
-                tools=[],
-                system_prompt=self._system_prompt,
             )
             logger.info(f'Created voting agent for {self.agent.name.name}')
         return self._voting_agent
 
-    def _read_prompt(self, filename: str, fallback: str = '') -> str:
-        """Read prompt from .md file or return default fallback
+    @alwrapper(context='AgentLogic')
+    async def _prepare_memory(self) -> None:
+        """Summarize old visible events and retain an unsummarized recent tail."""
+        logger.debug(f'Current memory of agent {self.agent.name.name}: {self.memory}')
+        # >>> decompose
+        available = self._maker.visible()
+        pending = [msg for msg in available if msg.id > self.memory.last_summarized]
+        recent_count = max(1, self.settings.memory_recent_message_count)
 
-        Args:
-            filename (str): filename for reading
-            fallback (str): default text. Default to ''.
+        if len(pending) <= self.settings.memory_summary_message_threshold:
+            self.memory.visible_tail = [msg.id for msg in pending]
+            return
 
-        Returns:
-            str: prompt text
+        to_summarize = pending[:-recent_count]
+        if not to_summarize:
+            return
+        # <<<
 
-        TODO: test me
-        """
-        path = MEMORY_PATH / filename
-        if path.is_file():
-            content = path.read_text().strip()
-            if content:
-                return content
+        prompt = self._maker.summary_prompt(
+            memory=self.memory.summary,
+            conversation=self._maker.format_msg(to_summarize),
+        )
+        logger.debug(f'Summary prompt of agent {self.agent.name.name}: {prompt}')
+        update = await self.model.ainvoke(prompt)
+        self.memory.summary = update.content
+        self.memory.last_summarized = to_summarize[-1].id
+        self.memory.visible_tail = [event.id for event in available[-recent_count:]]
         logger.debug(
-            f'Empty prompt for {self.agent.name.name} and {filename=}. '
-            f'Default prompt: {fallback}'
+            f'Modificated memory of agent {self.agent.name.name}: {self.memory}'
         )
-        return fallback
-
-    async def _context_messages(
-        self,
-        action: str,
-    ) -> list[SystemMessage | HumanMessage | AIMessage]:
-        # memory = self.shared.memories.setdefault(
-        #     self.agent.name,
-        #     AgentMemory(),
-        # )
-        memory = await self.memory_logic.prepare(
-            memory=self.shared.memories[self.agent],
-            events=self.shared.events,
-        )
-        messages: list[SystemMessage | HumanMessage | AIMessage] = []
-        if memory.summary:
-            messages.append(
-                SystemMessage(content=f'Your private memory:\n{memory.summary}')
-            )
-        for event in self.memory_logic.recent_events(
-            memory=memory,
-            events=self.shared.events,
-        ):
-            messages.append(self._event_message(event))
-        messages.append(HumanMessage(content=action))
-        return messages
-
-    def _event_message(self, event: GameEvent) -> HumanMessage | AIMessage:
-        content = f'{event.source.name}: {event.content}'
-        if event.source is self.agent.name:
-            return AIMessage(content=content)
-        return HumanMessage(content=content)
 
     @staticmethod
+    @lwrapper(context='AgentLogic')
     def _message_content(message: AIMessage) -> str:
         if isinstance(message.content, str):
             return message.content.strip()
@@ -177,49 +131,16 @@ class AgentLogic:
         ]
         return ''.join(blocks).strip()
 
-    def _interlocutors(self, audience: Audience) -> str:
-        """Interlocutoes for conversation
-
-        Args:
-            audience (Audience): target audience
-
-        Returns:
-            str: prompt
-
-        TODO: test me
-
-        """
-
-        alive = ','.join(n.name.name for n in self.shared.alive)
-        dead = ','.join(n.name.name for n in self.shared.eliminated)
-        players = f'## Players\n\nAlive: {alive}\nDead: {dead}'
-
-        if audience is Audience.MAFIA_ONLY:
-            alive = ','.join(
-                n.name.name for n in self.shared.mafia if n in self.shared.alive
-            )
-            players = players + f'\n\n## Alive mafia players\n\nAlive: {alive}'
-
-        return players
-
-    @staticmethod
-    def _phase_instruction(audience: Audience) -> str:
-        if audience is Audience.MAFIA_ONLY:
-            return (
-                'Night discussion with Mafia only. Agree on a likely victim. '
-                'Make one short in-character contribution.'
-            )
-        return (
-            'Public day discussion. React to the visible history and make one '
-            'short in-character contribution.'
-        )
-
+    @alwrapper(context='AgentLogic')
     async def _invoke(
         self,
         graph: CompiledStateGraph,
-        messages: list[SystemMessage | HumanMessage | AIMessage],
+        prompt: str,
     ) -> str:
-        result = await graph.ainvoke({'messages': messages})
+        result = await graph.ainvoke(
+            {'messages': [{'role': 'user', 'content': prompt}]}
+        )
+        logger.debug(f'LangChain result: {result}')
         output_messages = result.get('messages', [])
         if not output_messages:
             raise RuntimeError('LangChain agent returned no messages')
@@ -231,40 +152,30 @@ class AgentLogic:
             raise RuntimeError('LangChain agent returned an empty message')
         return content
 
+    @alwrapper(context='AgentLogic')
     async def generate_message(self, audience: Audience) -> Message:
         """Generate one visible utterance from the player's personal context."""
-        content = await self._invoke(
-            graph=self.conversation_agent,
-            messages=await self._context_messages(
-                action=self._phase_instruction(audience)
-            ),
-        )
+        await self._prepare_memory()
+        prompt = self._maker.build_conversation()
+        content = await self._invoke(graph=self.conversation_agent, prompt=prompt)
+        logger.debug(f'Message of {self.agent.name.name}: {content}')
         return Message(
+            id=self.shared.next_message_id(),
             type=MessageType.MESSAGE,
             source=self.agent.name,
             content=content,
             audience=audience,
         )
 
+    @alwrapper(context='AgentLogic')
     async def generate_vote(self, audience: Audience) -> VoteEvent:
         """Generate and validate a vote against a living player."""
-        eligible = (
-            [agent for agent in self.shared.alive if agent.role is Role.CITIZEN]
-            if audience is Audience.MAFIA_ONLY
-            else self.shared.alive
-        )
-        candidates = [agent.name for agent in eligible]
-        if not candidates:
-            raise VotingError('No valid vote candidates are alive')
-        candidate_names = ', '.join(candidate.name for candidate in candidates)
+        await self._prepare_memory()
+        candidates = self._maker._voting_candidates()
+        prompt = self._maker.build_voting(candidates=candidates)
         content = await self._invoke(
             graph=self.voting_agent,
-            messages=await self._context_messages(
-                action=(
-                    'It is time to vote. Choose exactly one of these living '
-                    f'players: {candidate_names}. Respond with only the name.'
-                )
-            ),
+            prompt=prompt,
         )
         normalized = content.strip().strip('`"\' .,:;')
         try:
@@ -279,19 +190,19 @@ class AgentLogic:
             audience=audience,
         )
 
+    @alwrapper(context='AgentLogic')
     async def answer_question(
         self,
         audience: Audience,
         question: str,
     ) -> Message:
         """Generate an in-character answer using the player's own memory."""
-        content = await self._invoke(
-            graph=self.conversation_agent,
-            messages=await self._context_messages(
-                action=f'The host asks: {question}\nAnswer concisely.'
-            ),
-        )
+        await self._prepare_memory()
+        prompt = self._maker.build_answer(question=question)
+        content = await self._invoke(graph=self.conversation_agent, prompt=prompt)
+        logger.debug(f'Answer of {self.agent.name.name}: {content}')
         return Message(
+            id=self.shared.next_message_id(),
             type=MessageType.MESSAGE,
             source=self.agent.name,
             content=content,

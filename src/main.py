@@ -2,6 +2,7 @@ import flet as ft
 from loguru import logger
 from ollama import AsyncClient
 
+
 from config import AdminFletSettings, MafiaSettings
 from core import Game, Shared, setup_logging
 from ui.main_app import MafiaAdminApp
@@ -31,6 +32,8 @@ def main() -> None:
         except Exception as exc:
             logger.error(f'Failed to start MafiaAdminApp: {exc.__str__()}')
             raise
+
+        logger.info(f'Game starts with parameters: {settings}')
 
     ft.run(
         main=flet_main,

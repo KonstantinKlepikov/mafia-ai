@@ -1,10 +1,10 @@
 import flet as ft
 
 from core import Shared
-from schemas import AgentName, GamePhase, HostDecision, DecisionAction
+from schemas import AgentName, DecisionAction, GamePhase, Decision
 
 
-class HostDecisionPanel:
+class DecisionPanel:
     """Mayjor decision panel component."""
 
     def __init__(self, shared: Shared) -> None:
@@ -82,7 +82,7 @@ class HostDecisionPanel:
 
     async def _send_decision(
         self,
-        decision: HostDecision,
+        decision: Decision,
         success_msg: str,
         page: ft.BasePage | None,
     ) -> None:
@@ -112,7 +112,7 @@ class HostDecisionPanel:
     async def _handle_approve(self, e: ft.ControlEvent) -> None:
         """Handle approve button click."""
         await self._send_decision(
-            HostDecision(action=DecisionAction.APPROVE, target=AgentName.NoOne),
+            Decision(action=DecisionAction.APPROVE, target=AgentName.NoOne),
             'Mayjor: APPROVED majority vote',
             e.page,
         )
@@ -120,7 +120,7 @@ class HostDecisionPanel:
     async def _handle_reject(self, e: ft.ControlEvent) -> None:
         """Handle reject button click."""
         await self._send_decision(
-            HostDecision(action=DecisionAction.REJECT, target=AgentName.NoOne),
+            Decision(action=DecisionAction.REJECT, target=AgentName.NoOne),
             'Mayjor: REJECTED elimination',
             e.page,
         )
@@ -139,7 +139,7 @@ class HostDecisionPanel:
             return
 
         await self._send_decision(
-            HostDecision(
+            Decision(
                 action=DecisionAction.OVERRIDE,
                 target=AgentName[agent_name],
             ),

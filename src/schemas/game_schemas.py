@@ -1,5 +1,5 @@
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, NonNegativeInt
 
 from schemas.enums import (
     AgentName,
@@ -50,6 +50,7 @@ class Message(BaseModel):
     """Message for agent conversation.
 
     Attrs:
+        id (NonNegativeInt): message id
         type (MessageType): message type
         source (AgentName): message author
         content (str): message text
@@ -57,6 +58,7 @@ class Message(BaseModel):
 
     """
 
+    id: NonNegativeInt
     type: MessageType
     source: AgentName
     content: str
@@ -78,7 +80,7 @@ class VoteEvent(BaseModel):
     audience: Audience
 
 
-class HostDecision(BaseModel):
+class Decision(BaseModel):
     """Decision from the human host.
 
     Used at HOST_DECISION phase to finalise day-vote results.
@@ -94,3 +96,18 @@ class HostDecision(BaseModel):
     target: AgentName
     day_vote: AgentName = AgentName.NoOne
     update: bool = False
+
+
+class Memory(BaseModel):
+    """Subjective, compact memory owned by one agent.
+
+    Attrs:
+        summary (str): summary of messages
+        visible_tail (list[PositiveInt]): tail of visible messages ids
+        last_summarized (PositiveInt): last summarized message id
+
+    """
+
+    summary: str = ''
+    visible_tail: list[NonNegativeInt] = []
+    last_summarized: NonNegativeInt = 0
