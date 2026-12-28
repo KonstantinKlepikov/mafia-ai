@@ -7,8 +7,8 @@ from schemas import (
     AgentName,
     AgentStatus,
     Ask,
+    Decision,
     GamePhase,
-    HostDecision,
     Message,
     NotaliveAgentError,
     Role,
@@ -31,7 +31,7 @@ class Shared:
         self.asks: list[Ask] = []
         self.game_active: bool = False
         self.game_need_restart: bool = False
-        self.host_decision: HostDecision = HostDecision(target=AgentName.NoOne)
+        self.decision: Decision = Decision(target=AgentName.NoOne)
         self.published_num: int = 0
 
     def init_roles(self) -> None:
@@ -101,6 +101,9 @@ class Shared:
         """
         return self.asks.pop(0)
 
+    def next_message_id(self) -> int:
+        return len(self.messages)
+
     def clear(self) -> None:
         self.alive = []
         self.eliminated = []
@@ -113,7 +116,7 @@ class Shared:
         self.asks = []
         self.game_active = False
         self.game_need_restart = False
-        self.host_decision = HostDecision(target=AgentName.NoOne)
+        self.decision = Decision(target=AgentName.NoOne)
         self.published_num = 0
         logger.info('Shared is clear')
 

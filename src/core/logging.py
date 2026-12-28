@@ -1,7 +1,9 @@
 import sys
-from typing import Optional
+from pathlib import Path
 
 from loguru import logger
+
+DEFAULT_LOG_FILE = Path(__file__).resolve().parents[1] / 'logs' / 'current.log'
 
 LOG_FORMAT = (
     '<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | '
@@ -11,7 +13,11 @@ LOG_FORMAT = (
 )
 
 
-def setup_logging(level: str = 'INFO', log_file: Optional[str] = None) -> None:
+def setup_logging(
+    level: str = 'INFO',
+    log_to_file: bool = False,
+    log_file: str | Path = DEFAULT_LOG_FILE,
+) -> None:
     """Инициализирует loguru для консоли и (опционально) файла."""
     logger.remove()
 
@@ -25,9 +31,11 @@ def setup_logging(level: str = 'INFO', log_file: Optional[str] = None) -> None:
         diagnose=False,
     )
 
-    if log_file:
+    if log_to_file:
+        log_file_path = Path(log_file)
+        log_file_path.parent.mkdir(parents=True, exist_ok=True)
         logger.add(
-            log_file,
+            log_file_path,
             level=level.upper(),
             format=LOG_FORMAT,
             enqueue=True,

@@ -3,13 +3,13 @@ from .enums import (
     AgentName,
     AgentStatus,
     Audience,
+    DecisionAction,
     GamePhase,
-    HostDecisionAction,
     MessageType,
     Role,
 )
 from .exceptions import AgentByNameError, NotaliveAgentError, VotingError
-from .game_schemas import Agent, Ask, HostDecision, Message, VoteEvent
+from .game_schemas import Agent, Ask, Decision, Memory, Message, VoteEvent
 
 __all__ = [
     'Agent',
@@ -17,8 +17,8 @@ __all__ = [
     'Role',
     'AgentStatus',
     'GamePhase',
-    'HostDecisionAction',
-    'HostDecision',
+    'DecisionAction',
+    'Decision',
     'Audience',
     'VotingError',
     'Message',
@@ -28,4 +28,5 @@ __all__ = [
     'MessageType',
     'Ask',
     'AgentByNameError',
+    'Memory',
 ]

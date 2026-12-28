@@ -1,6 +1,7 @@
 from .agent import AgentLogic
 from .game import Game
 from .logging import setup_logging
+from .prompts import PromptMaker
 from .shared import Shared
 
 __all__ = [
@@ -8,4 +9,5 @@ __all__ = [
     'Game',
     'setup_logging',
     'Shared',
+    'PromptMaker',
 ]

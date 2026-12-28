@@ -1,10 +1,10 @@
 import flet as ft
 
 from core import Shared
-from schemas import AgentName, GamePhase, HostDecision, HostDecisionAction
+from schemas import AgentName, DecisionAction, GamePhase, Decision
 
 
-class HostDecisionPanel:
+class DecisionPanel:
     """Mayjor decision panel component."""
 
     def __init__(self, shared: Shared) -> None:
@@ -65,7 +65,7 @@ class HostDecisionPanel:
 
         if (
             self._shared.phase is GamePhase.HOST_DECISION
-            and self._shared.host_decision.update
+            and self._shared.decision.update
         ):
             self._container.disabled = False
             self._override_dropdown.options = [
@@ -75,20 +75,20 @@ class HostDecisionPanel:
                 )
                 for a in self._shared.alive
             ]
-            self._override_dropdown.value = self._shared.host_decision.day_vote.name
+            self._override_dropdown.value = self._shared.decision.day_vote.name
             self._override_dropdown.update()
             self._container.update()
-            self._shared.host_decision.update = False
+            self._shared.decision.update = False
 
     async def _send_decision(
         self,
-        decision: HostDecision,
+        decision: Decision,
         success_msg: str,
         page: ft.BasePage | None,
     ) -> None:
         """Send decision."""
         try:
-            self._shared.host_decision = decision
+            self._shared.decision = decision
             self._container.disabled = True
             self._override_dropdown.value = None
             self._override_dropdown.update()
@@ -112,7 +112,7 @@ class HostDecisionPanel:
     async def _handle_approve(self, e: ft.ControlEvent) -> None:
         """Handle approve button click."""
         await self._send_decision(
-            HostDecision(action=HostDecisionAction.APPROVE, target=AgentName.NoOne),
+            Decision(action=DecisionAction.APPROVE, target=AgentName.NoOne),
             'Mayjor: APPROVED majority vote',
             e.page,
         )
@@ -120,7 +120,7 @@ class HostDecisionPanel:
     async def _handle_reject(self, e: ft.ControlEvent) -> None:
         """Handle reject button click."""
         await self._send_decision(
-            HostDecision(action=HostDecisionAction.REJECT, target=AgentName.NoOne),
+            Decision(action=DecisionAction.REJECT, target=AgentName.NoOne),
             'Mayjor: REJECTED elimination',
             e.page,
         )
@@ -139,8 +139,8 @@ class HostDecisionPanel:
             return
 
         await self._send_decision(
-            HostDecision(
-                action=HostDecisionAction.OVERRIDE,
+            Decision(
+                action=DecisionAction.OVERRIDE,
                 target=AgentName[agent_name],
             ),
             f'OVERRIDE → {AgentName[agent_name].name}',

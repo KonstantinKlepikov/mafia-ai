@@ -61,12 +61,7 @@ def process(items: list[str]) -> dict[str, int]:
 ### Function
 
 - Target ~20-30 lines per function body; >50 lines = decompose.
-- One level of abstraction per function. Newer declare function insight gunction
-- Never use `nonlocal` and `global`
-
-### Classes design
-
-- Never use `@staticmethod`
+- One level of abstraction per function. Newer declare function insight function
 
 ### Decorators
 

@@ -15,7 +15,10 @@ def main() -> None:
     shared = Shared()
     game = Game(settings=settings, ollama=ollama, shared=shared)
     app = MafiaAdminApp(ui_settings=ui_settings, shared=shared)
-    setup_logging(level=settings.log_level)
+    setup_logging(
+        level=settings.log_level,
+        log_to_file=settings.log_to_file,
+    )
 
     async def flet_main(page: ft.Page) -> None:
         """Flet application entry point.
@@ -31,6 +34,8 @@ def main() -> None:
         except Exception as exc:
             logger.error(f'Failed to start MafiaAdminApp: {exc.__str__()}')
             raise
+
+        logger.info(f'Game starts with parameters: {settings}')
 
     ft.run(
         main=flet_main,
