@@ -2,7 +2,6 @@ import flet as ft
 from loguru import logger
 from ollama import AsyncClient
 
-
 from config import AdminFletSettings, MafiaSettings
 from core import Game, Shared, setup_logging
 from ui.main_app import MafiaAdminApp
@@ -16,7 +15,10 @@ def main() -> None:
     shared = Shared()
     game = Game(settings=settings, ollama=ollama, shared=shared)
     app = MafiaAdminApp(ui_settings=ui_settings, shared=shared)
-    setup_logging(level=settings.log_level)
+    setup_logging(
+        level=settings.log_level,
+        log_to_file=settings.log_to_file,
+    )
 
     async def flet_main(page: ft.Page) -> None:
         """Flet application entry point.

@@ -50,7 +50,12 @@ MEMORY_SUMMARY_MESSAGE_THRESHOLD=16
 MEMORY_RECENT_MESSAGE_COUNT=6
 MESSAGE_MAX_TOKENS=150
 VOTE_MAX_TOKENS=50
+LOG_LEVEL=INFO
+LOG_TO_FILE=false
 ```
+
+Set `LOG_TO_FILE=true` to additionally write logs to `src/logs/current.log`.
+The file is rotated at 50 MB.
 
 ### Dialogue memory
 

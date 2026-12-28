@@ -138,6 +138,7 @@ class Game:
 
                     # FIXME: debug exit (remove me!)
                     self.shared.game_active = False
+                    break
 
                     logger.info('--- NIGHT_VOTE ---')
                     self.shared.phase = GamePhase.NIGHT_VOTE

@@ -18,6 +18,7 @@ services:
       - UI_ENABLED=${UI_ENABLED:-true}
       - UI_PORT=${UI_PORT:-8550}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_TO_FILE=${LOG_TO_FILE:-false}
     volumes:
       - ollama_models:/root/.ollama
       - ../src:/app/src

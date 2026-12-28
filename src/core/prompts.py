@@ -83,7 +83,7 @@ class PromptMaker:
         """
         if self.agent.role is Role.MAFIA:
             alive = ', '.join(n.name.name for n in self.shared.alive)
-            prompt = f'Alive players: {alive}.'
+            prompt = f'Names of alive players: {alive}.'
         if self.agent.role is Role.MAFIA:
             mafia = ', '.join(
                 n.name.name for n in self.shared.alive if n.role is Role.MAFIA
@@ -92,7 +92,8 @@ class PromptMaker:
                 n.name.name for n in self.shared.alive if n.role is Role.CITIZEN
             )
             prompt = (
-                f' Alive citizen players: {citizens}. Alive mafia players: {mafia}.'
+                f'Names of alive citizen players: {citizens}.\n'
+                f'Names of alive mafia players: {mafia}.'
             )
         return prompt
 
@@ -141,7 +142,7 @@ class PromptMaker:
 
         TODO: test me
         """
-        return ' '.join(f'{msg.source.name}: {msg.content}' for msg in messages)
+        return '\n'.join(f'{msg.source.name}: {msg.content}' for msg in messages)
 
     @lwrapper(context='MemoryLogic')
     def _recent_messages(self) -> list[Message]:
@@ -165,13 +166,12 @@ class PromptMaker:
         TODO: test me
 
         """
+        msg = self._recent_messages()
         parts = (
-            f'Previous summaraised conversations of players: {self.memory.summary}. ',
-            'The final part of the conversation: ',
-            self.format_msg(self._recent_messages()),
+            # f'Summaraised conversation of players: {self.memory.summary}.' if self.memory.summary else ',
+            f'Tail of the conversation:\n{self.format_msg(msg)}' if msg else '',
         )
-        prompt = ' '.join(parts)
-        logger.debug(f'Prompt {self.agent.name.name}: {prompt}')
+        prompt = '\n'.join(parts)
         return prompt
 
     @cached_property
@@ -220,7 +220,7 @@ class PromptMaker:
             self._company(),
             self._memory_and_messages(),
         )
-        return ''.join(parts)
+        return '\n'.join(parts)
 
     @lwrapper(context='PromptMaker')
     def build_conversation(self) -> str:

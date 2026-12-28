@@ -51,6 +51,7 @@ class AgentLogic:
             model=self.settings.ollama_model,
             base_url=self.settings.ollama_base_url,
             num_predict=self.settings.message_max_tokens,
+            reasoning=False,
         )
 
     @property
@@ -82,6 +83,7 @@ class AgentLogic:
                     model=self.settings.ollama_model,
                     base_url=self.settings.ollama_base_url,
                     num_predict=self.settings.vote_max_tokens,
+                    reasoning=False,
                 ),
                 name=f'vote-{self.agent.name.name}',
             )
@@ -114,7 +116,7 @@ class AgentLogic:
         update = await self.model.ainvoke(prompt)
         self.memory.summary = update.content
         self.memory.last_summarized = to_summarize[-1].id
-        self.memory.visible_tail = [event.id for event in available[-recent_count:]]
+        self.memory.visible_tail = [msg.id for msg in available[-recent_count:]]
         logger.debug(
             f'Modificated memory of agent {self.agent.name.name}: {self.memory}'
         )
@@ -140,13 +142,16 @@ class AgentLogic:
         result = await graph.ainvoke(
             {'messages': [{'role': 'user', 'content': prompt}]}
         )
-        logger.debug(f'LangChain result: {result}')
+        logger.debug(f'Result of agent {self.agent.name.name}: {result}')
         output_messages = result.get('messages', [])
         if not output_messages:
             raise RuntimeError('LangChain agent returned no messages')
         message = output_messages[-1]
         if not isinstance(message, AIMessage):
             raise TypeError('LangChain agent did not return an AIMessage')
+        logger.debug(
+            f'Usage metadata of agent {self.agent.name.name}: {message.usage_metadata}'
+        )
         content = self._message_content(message)
         if not content:
             raise RuntimeError('LangChain agent returned an empty message')

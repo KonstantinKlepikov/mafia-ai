@@ -13,6 +13,7 @@ class MafiaSettings(BaseSettings):
         memory_summary_message_threshold: New messages before summarization.
         memory_recent_message_count: Unsummarized recent messages to retain.
         log_level: Loguru log level for application logging.
+        log_to_file: Whether to write application logs to a rotating file.
         ui_enabled: Whether to enable Flet UI.
         ui_port: Port for Flet UI web server.
 
@@ -27,6 +28,7 @@ class MafiaSettings(BaseSettings):
     memory_summary_message_threshold: int = 16
     memory_recent_message_count: int = 6
     log_level: str = 'INFO'
+    log_to_file: bool = False
 
     # UI settings
     ui_enabled: bool = True
